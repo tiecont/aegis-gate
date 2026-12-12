@@ -1,0 +1,139 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: aegisgate-control-api
+  labels:
+    app.kubernetes.io/name: aegisgate-control-api
+    app.kubernetes.io/component: control-plane
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aegisgate-control-api
+  labels:
+    app.kubernetes.io/name: aegisgate-control-api
+    app.kubernetes.io/component: control-plane
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aegisgate-control-api
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aegisgate-control-api
+        app.kubernetes.io/component: control-plane
+    spec:
+      serviceAccountName: aegisgate-control-api
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 20
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: control-api
+          image: aegisgate-control-api:v1.0.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - "-listen"
+            - "127.0.0.1:8080"
+            - "-management-config"
+            - "/run/secrets/control-api-config.json"
+          ports:
+            - name: http-admin
+              containerPort: 8080
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http-admin
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http-admin
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          volumeMounts:
+            - name: control-config
+              mountPath: /run/secrets/control-api-config.json
+              subPath: control-api-config.json
+              readOnly: true
+            - name: control-tls
+              mountPath: /run/secrets/tls
+              readOnly: true
+            - name: oidc-ca
+              mountPath: /run/secrets/oidc-ca.pem
+              subPath: oidc-ca.pem
+              readOnly: true
+            - name: internal-token
+              mountPath: /run/secrets/internal-token
+              subPath: internal-token
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: control-config
+          secret:
+            secretName: aegisgate-control-api-config
+            defaultMode: 0400
+        - name: control-tls
+          secret:
+            secretName: aegisgate-control-api-tls
+            defaultMode: 0400
+        - name: oidc-ca
+          secret:
+            secretName: aegisgate-oidc-ca
+            defaultMode: 0444
+        - name: internal-token
+          secret:
+            secretName: aegisgate-internal-token
+            defaultMode: 0400
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 16Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aegisgate-control-api
+  labels:
+    app.kubernetes.io/name: aegisgate-control-api
+    app.kubernetes.io/component: control-plane
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: aegisgate-control-api
+  ports:
+    - name: https
+      port: 8080
+      targetPort: http-admin
+      protocol: TCP

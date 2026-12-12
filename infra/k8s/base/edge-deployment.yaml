@@ -1,0 +1,151 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: aegisgate-edge
+  labels:
+    app.kubernetes.io/name: aegisgate-edge
+    app.kubernetes.io/component: data-plane
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aegisgate-edge
+  labels:
+    app.kubernetes.io/name: aegisgate-edge
+    app.kubernetes.io/component: data-plane
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: aegisgate-edge
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: aegisgate-edge
+        app.kubernetes.io/component: data-plane
+    spec:
+      serviceAccountName: aegisgate-edge
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: edge-server
+          image: aegisgate-edge:v1.0.0
+          imagePullPolicy: IfNotPresent
+          args:
+            - "--config"
+            - "/etc/aegisgate/runtime.json"
+          ports:
+            - name: https
+              containerPort: 8443
+              protocol: TCP
+            - name: admin
+              containerPort: 9100
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          # Note: edge-server binds its admin listener to 127.0.0.1:9100.
+          # Ensure a pod-local probe forwarder / service-mesh listener is configured
+          # if kubelet probes over the pod IP in your cluster.
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: admin
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: admin
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 2
+          resources:
+            requests:
+              cpu: 250m
+              memory: 128Mi
+            limits:
+              cpu: "2"
+              memory: 512Mi
+          volumeMounts:
+            - name: edge-config
+              mountPath: /etc/aegisgate/runtime.json
+              subPath: runtime.json
+              readOnly: true
+            - name: edge-trust
+              mountPath: /etc/aegisgate/trust.json
+              subPath: trust.json
+              readOnly: true
+            - name: edge-snapshot
+              mountPath: /etc/aegisgate/snapshot.json
+              subPath: snapshot.json
+              readOnly: true
+            - name: edge-tls
+              mountPath: /run/secrets/tls
+              readOnly: true
+            - name: origin-ca
+              mountPath: /run/secrets/origin-ca.pem
+              subPath: origin-ca.pem
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: edge-config
+          secret:
+            secretName: aegisgate-edge-runtime-config
+            defaultMode: 0400
+        - name: edge-trust
+          secret:
+            secretName: aegisgate-edge-trust-bundle
+            defaultMode: 0444
+        - name: edge-snapshot
+          secret:
+            secretName: aegisgate-edge-snapshot
+            defaultMode: 0444
+        - name: edge-tls
+          secret:
+            secretName: aegisgate-edge-tls
+            defaultMode: 0400
+        - name: origin-ca
+          secret:
+            secretName: aegisgate-origin-ca
+            defaultMode: 0444
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 16Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aegisgate-edge
+  labels:
+    app.kubernetes.io/name: aegisgate-edge
+    app.kubernetes.io/component: data-plane
+spec:
+  type: LoadBalancer
+  selector:
+    app.kubernetes.io/name: aegisgate-edge
+  ports:
+    - name: https
+      port: 443
+      targetPort: https
+      protocol: TCP

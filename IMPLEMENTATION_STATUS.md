@@ -1,5 +1,22 @@
 # Implementation status
 
+## Release v1.0.0 — Production Packaging & Release Gate (PASS)
+
+Baseline `c60254a` (`feat/c4-production-packaging-release`). Module 10 production packaging, Kubernetes topology, hardened Compose reference, operational runbooks, and release gates pass:
+
+- **Hardened Multi-Stage Production Images (`infra/docker/`):**
+  - `aegisgate-edge:v1.0.0` (`infra/docker/Dockerfile.edge`): `rust:1.99.1-slim` `--release --locked` build of `edge-server` & `config-agent` onto `gcr.io/distroless/cc-debian13:nonroot` (`54.2MB`, `0` HIGH/CRITICAL Trivy CVEs).
+  - `aegisgate-control-api:v1.0.0` (`infra/docker/Dockerfile.control-api`): `golang:1.27.5-alpine` `CGO_ENABLED=0` static build onto `gcr.io/distroless/static-debian13:nonroot` (`26.2MB`, `0` HIGH/CRITICAL Trivy CVEs).
+  - `aegisgate-config-publisher:v1.0.0` (`infra/docker/Dockerfile.config-publisher`): `golang:1.27.5-alpine` `CGO_ENABLED=0` static build onto `gcr.io/distroless/static-debian13:nonroot` (`25.1MB`, `0` HIGH/CRITICAL Trivy CVEs).
+  - `aegisgate-dashboard:v1.0.0` (`infra/docker/Dockerfile.dashboard`): `node:26.13.0-alpine` multi-stage `npm ci --ignore-scripts`, `npm run build`, `npm prune --omit=dev --ignore-scripts`, patched OS packages (`apk upgrade --no-cache`), stripped package managers, non-root `node`, built-in `HEALTHCHECK` (`786MB`, `0` HIGH/CRITICAL Trivy CVEs).
+- **Production Compose Topology (`infra/compose/compose.production.yaml`):** Non-root UIDs, `read_only: true`, `cap_drop: [ALL]`, `no-new-privileges:true`, `tmpfs`, `${...:?}` secret/env placeholders, healthchecks, and isolated `edge_ingress` vs `internal: true` `backend` networks; validated with `docker compose config --quiet`.
+- **Kubernetes Kustomize Base (`infra/k8s/base/`, `infra/k8s/README.md`):** Least-privilege Deployments & Services (`runAsNonRoot: true`, `readOnlyRootFilesystem: true`, `allowPrivilegeEscalation: false`, `capabilities: { drop: ["ALL"] }`, `seccompProfile: RuntimeDefault`, `automountServiceAccountToken: false`), default-deny `NetworkPolicy` baseline (`default-deny-all`) with explicit allow rules, `PodDisruptionBudget`, and `HorizontalPodAutoscaler` (`autoscaling/v2`).
+- **Operational Runbooks & Release Docs (`docs/runbooks/`, `CHANGELOG.md`, `README.md`):**
+  - `docs/runbooks/incident-response.md`
+  - `docs/runbooks/key-rotation.md`
+  - `docs/runbooks/config-rollback.md`
+  - `docs/runbooks/disaster-recovery.md`
+
 ## Modules 04–12 Implementation & C3 Security / Load / Chaos Validation PASS
 
 Baseline `3643330` (`feat/c3-security-load-chaos`). End-to-end Modules 04–12

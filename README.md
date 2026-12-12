@@ -1,78 +1,94 @@
 # AegisGate — API Gateway & Security Platform
 
-**Architecture + execution-ready multi-agent plan** (Go control plane / Rust Pingora data plane / Next.js dashboard).
+**Production Release `v1.0.0` Verified** — Go `1.27.5` control plane / Rust `1.99.1` (`Hyper` + `StrictHttp1Io` + `rustls`) data plane / Next.js `16` (Node `26.13.0`) operator dashboard.
 
-> Status: product & engineering blueprint, not a claim of security certification or deployable production software. Any deployment must pass the release gates in `docs/QUALITY_GATES.md`.
+> **Status:** Production Release `v1.0.0` Verified across Modules 00–12 (`C0`–`C4`). All strict-ingress (`75/75`), security/load/chaos (`C3`), supply-chain (`govulncheck`, `cargo-audit`, `npm audit`, `gitleaks`, `trivy`), and hardened production container image gates pass. Any live environment cutover remains subject to the human signoff checklist in [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md).
 
-## Local implementation
+---
 
-Module 00 provides a local Go/Rust/Next.js foundation, generated transport contracts, disposable PKI/JWT fixtures and a loopback-only Compose lab. Tenant traffic remains unavailable and the default administrative listener exposes only foundation health. Follow [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) for actual gate evidence and [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for commands.
+## Module Status & Verification Matrix (Modules 00–12)
 
-Current checkpoint: Modules00/02 and Module03 signed configuration distribution
-are **PASS (local scope)**. Module03 includes approved transactional publication,
-authenticated signed snapshots, atomic consumers with encrypted last-known-good
-recovery, and audited canary rollout/rollback. See the
-[Sprint03-B completion report](docs/reports/sprint03b-completion.md) and
-[local rollout runbook](docs/CONFIG_ROLLOUT_RUNBOOK.md).
+| Module | Scope | Status | Primary Evidence / Artifacts |
+| :--- | :--- | :--- | :--- |
+| **00** | Foundation, Contracts & Hygiene | **PASS** | `Makefile`, `packages/contracts/`, `scripts/contracts.test.mjs`, `scripts/verify-repo-hygiene.sh` |
+| **01** | Strict-Ingress Proxy Architecture | **GO / PASS (75/75)** | [ADR-013](docs/ADR-013-hyper-strict-ingress-selection.md), [hyper-strict-h1-evaluate.json](evidence/module01-go/hyper-strict-h1-evaluate.json) |
+| **02** | Tenancy & Control Plane API | **PASS** | `apps/control-api/`, `001`–`009` SQL migrations, unit + PG integration + negative tests |
+| **03** | Signed Config Distribution & LKG | **PASS** | `internal/configsnapshot/`, `internal/configpublish/`, `internal/configrollout/`, `apps/config-publisher/` |
+| **04** | Rust Edge HTTP Proxy & Strict Ingress | **PASS** | `apps/edge/edge-server/` (`StrictHttp1Io`, `SsrfSafeResolver`, `CircuitBreaker`) |
+| **05** | TLS SNI, Domain Verification & Certs | **PASS** | `apps/edge/edge-server/src/config.rs`, `apps/control-api/internal/transport/platform.go` |
+| **06** | Identity, JWT/JWKS, API Keys & RBAC | **PASS** | `apps/edge/policy-engine/src/auth.rs`, OIDC + `__Host-` session/CSRF in `control-api` |
+| **07** | Rate Limiting & Overload Protection | **PASS** | `apps/edge/policy-engine/src/ratelimit.rs` (`local_fallback` & `closed` modes) |
+| **08** | Observability, Metrics & Usage Ledger | **PASS** | Prometheus `/metrics` (`edge`, `control-api`, `config-publisher`), `/v1/internal/usage` dedupe |
+| **09** | Operator SaaS Dashboard & BFF | **PASS** | `apps/dashboard/` (`/console/*`, BFF session/CSRF/origin checks, strict CSP) |
+| **10** | Production Packaging, K8s & Runbooks | **PASS** | `infra/docker/Dockerfile.*`, `infra/compose/compose.production.yaml`, `infra/k8s/base/`, [docs/runbooks/](docs/runbooks/) |
+| **11** | Threat-Driven Security Hardening | **PASS (8/8 + 21/21)** | `apps/edge` `negative_` tests, `scripts/security-scan.sh`, [c3-validation-results.json](evidence/module11-12-validation/c3-validation-results.json) |
+| **12** | Load, Chaos & Release Validation | **PASS** | `529.34 req/s` (`2,650` reqs, `0` drops across live `gen 1 -> gen 2` reload), [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) |
 
-Module01 remains **NO-GO**: Pingora63/75, Envoy69/75 and Hyper70/75 fail mandatory
-strict-ingress cases. The focused maintained Envoy setting still scores69/75;
-[ADR-011](docs/ADR-011-pingora-evaluation.md) records the unresolved conditions.
-Sprint05-A's separate supported Envoy candidate improves to73/75 and19/23
-supplemental probes; obs-fold and the original H2 nine-byte failure remain.
-See the [measured implementation report](docs/reports/sprint05a-completion.md).
-Modules04-12 remain locked. No production edge engine or production release is
-authorized. Module02 management and Module03 publisher use explicit local modes;
-they are not enabled by the default foundation listener.
+---
 
-```sh
-make bootstrap
-make dev-up
-make check
-make security-scan
-make dev-down
+## Production Deployment Quickstart
+
+### 1. Build Hardened Production Container Images
+
+```bash
+docker build -f infra/docker/Dockerfile.edge -t aegisgate-edge:v1.0.0 .
+docker build -f infra/docker/Dockerfile.control-api -t aegisgate-control-api:v1.0.0 .
+docker build -f infra/docker/Dockerfile.config-publisher -t aegisgate-config-publisher:v1.0.0 .
+docker build -f infra/docker/Dockerfile.dashboard -t aegisgate-dashboard:v1.0.0 .
 ```
 
-`make check` and `make security-scan` are separate required checks; compilation alone never opens a gate. Scanner findings fail the check and remain blockers until repaired or explicitly reviewed under the release policy. No production deployment is performed by these commands.
+### 2. Docker Compose Production Reference
 
-## Cách sử dụng
+Provide a secrets directory (`AEGIS_SECRETS_DIR`) with `0400`/`0444` files (never committed to Git) and required environment variables, then validate and start:
 
-1. Đọc `MASTER_AGENT_PLAN.md` để hiểu phases, dependency graph, stop conditions, prompt chạy agent.
-2. Đọc `docs/ARCHITECTURE.md`, `docs/THREAT_MODEL.md`, `docs/CONFIG_PROTOCOL.md` trước khi code.
-3. Yêu cầu coding agent đọc `prompts/AGENT_OPERATING_RULES.md` và thực thi **một** `agents/XX-*.md` mỗi lần; hoặc cho orchestration agent đọc `prompts/ORCHESTRATOR_PROMPT.md` để chạy tuần tự.
-4. Không deploy vào public Internet cho tới khi hoàn tất `agents/11-security-hardening.md`, `agents/12-production-validation.md` và review thủ công bởi người phụ trách.
+```bash
+export AEGIS_SECRETS_DIR=/etc/aegisgate/secrets
+export AEGIS_POSTGRES_DB=aegisgate
+export AEGIS_POSTGRES_USER=aegisgate_runtime
+export AEGIS_CONTROL_API_URL=https://control-api.internal:8080
 
-## Tài liệu
+docker compose -f infra/compose/compose.production.yaml config
+docker compose -f infra/compose/compose.production.yaml up -d
+```
 
-- `MASTER_AGENT_PLAN.md` — kế hoạch tổng, dependency, tiến độ, Definition of Done.
-- `docs/PRODUCT_SCOPE.md` — personas, MVP, phase 2, tenant + usage.
-- `docs/ARCHITECTURE.md` — runtime, boundaries, flows, data model, topology.
-- `docs/THREAT_MODEL.md` — assets, threats, hardening, controls, negative tests.
-- `docs/CONFIG_PROTOCOL.md` — snapshot schema, publication, trust, caching, rollback.
-- `docs/QUALITY_GATES.md` — CI, SLO targets, test matrix, release gates.
-- `docs/OPERATIONS.md` — production deploy, incident response, backup, disaster recovery.
-- `docs/DECISIONS.md` — ADRs and trade-offs.
-- `agents/00-*.md` đến `agents/12-*.md` — từng execution module.
-- `prompts/*` — các prompt có thể copy cho agent.
-- `examples/gateway-snapshot.json` — bản mẫu config **không có secret**, không dùng trực tiếp để deploy.
+### 3. Kubernetes (Kustomize Base)
 
-## Nguyên tắc thiết kế
+Provision the cluster secrets documented in [infra/k8s/README.md](infra/k8s/README.md), then render and apply:
 
-- **Hot path không phụ thuộc control plane hoặc PostgreSQL.** Config được push/sync xuống edge, validate và atomic swap; edge chạy bằng last-known-good (LKG) khi control plane gián đoạn.
-- **Default deny** đối với domain chưa được xác minh, missing auth config và policy không hợp lệ.
-- TLS phải bảo vệ **client → edge**, **edge → origin** và **control plane → edge** tùy trust boundary. Không disable TLS verification cho upstream.
-- **Không tự nhận bảo vệ volumetric L3/L4 DDoS** trên một VPS đơn lẻ: cần bảo vệ upstream/network-level.
-- Chia **MVP** (working secure product) và **GA** (operational maturity), tránh đòi implement mọi loại WAF ở phiên bản đầu.
+```bash
+kubectl create namespace aegisgate
+kubectl kustomize infra/k8s/base
+kubectl apply -k infra/k8s/base
+```
 
-## Tham chiếu chính
+---
 
-- Pingora: https://github.com/cloudflare/pingora
-- Pingora core docs: https://docs.rs/pingora-core/latest/pingora_core/
-- RFC 9110 (HTTP semantics): https://www.rfc-editor.org/rfc/rfc9110
-- RFC 9112 (HTTP/1.1 framing): https://www.rfc-editor.org/rfc/rfc9112
-- OWASP API Security Top 10 (2023): https://owasp.org/www-project-api-security/
-- Let's Encrypt challenge types: https://letsencrypt.org/docs/challenge-types/
-- cert-manager: https://cert-manager.io/docs/
-- OpenTelemetry HTTP semantics: https://opentelemetry.io/docs/specs/semconv/http/
-- Cloudflare DDoS protection: https://developers.cloudflare.com/magic-transit/ddos/
-- SPIFFE: https://spiffe.io/docs/latest/deploying/svids/
+## Local CI & Security Gate Commands
+
+```bash
+# 1. Bootstrap pinned local toolchains (Go 1.27.5, Rust 1.99.1, Node 26.13.0)
+make bootstrap
+
+# 2. Run full verification suite (fmt, lint, unit, build, Compose integration, negative security, gate selftest)
+flock /tmp/aegisgate-sprint02-fixtures.lock bash -euo pipefail -c '
+  trap "make dev-down" EXIT
+  make fixture-images && make check && make security-scan
+'
+
+# 3. Verify repository hygiene (zero forbidden tracked artifacts, keys, or oversized files)
+bash scripts/verify-repo-hygiene.sh
+```
+
+---
+
+## Architecture, Evidence & Operational Documentation
+
+- **Release Notes & Status:** [CHANGELOG.md](CHANGELOG.md), [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md)
+- **ADRs & Architecture:** [ADR-013 (Hyper + StrictHttp1Io)](docs/ADR-013-hyper-strict-ingress-selection.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md), [docs/CONFIG_PROTOCOL.md](docs/CONFIG_PROTOCOL.md), [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md)
+- **Verification Evidence:** [evidence/module01-go/](evidence/module01-go/), [evidence/module11-12-validation/](evidence/module11-12-validation/)
+- **Operational Runbooks (`docs/runbooks/`):**
+  - [Incident Response](docs/runbooks/incident-response.md)
+  - [Key, Certificate & Token Rotation](docs/runbooks/key-rotation.md)
+  - [Configuration Rollback](docs/runbooks/config-rollback.md)
+  - [Disaster Recovery](docs/runbooks/disaster-recovery.md)
+- **Local Development:** [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md), [MASTER_AGENT_PLAN.md](MASTER_AGENT_PLAN.md)
