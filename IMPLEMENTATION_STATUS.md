@@ -1,5 +1,26 @@
 # Implementation status
 
+## Module 01 GO / PASS — Hyper + `StrictHttp1Io` Strict-Ingress Selection
+
+Baseline `904a857ec3bc57cd977d63e2518a8dc61250a247`.
+`spikes/hyper` with `StrictHttp1Io` (`spikes/hyper/src/strict_h1.rs`, backed by
+maintained `httparse = "=1.10.1"`) achieves **75/75 PASS** on the unchanged
+strict-ingress harness (`spikes/edge-comparison/run.mjs` and
+`spikes/edge-comparison/evaluate.mjs`), resolving all 5 prior Hyper failures
+(`malformed-HTTP-CL-TE`, `malformed-HTTP-TE-CL`,
+`strict-ingress-CL-TE-pipelined`, `strict-ingress-TE-CL-pipelined`, and
+`strict-ingress-target-fragment`) with zero origin dispatches, zero origin
+inbound bytes, and zero origin parse errors on malformed inputs while preserving
+streaming bodies, HTTP/2, gRPC, WebSocket `101` passthrough, and pre-`101`
+preread isolation.
+
+- **ADR-013:** `docs/ADR-013-hyper-strict-ingress-selection.md` (**ACCEPTED /
+  EFFECTIVE**, supersedes prior `Module 01 NO-GO` records).
+- **Evidence:** `evidence/module01-go/hyper-strict-h1-results.json`,
+  `evidence/module01-go/hyper-strict-h1-evaluate.json`,
+  `evidence/module01-go/SHA256SUMS`.
+- **Gate Status:** Module 01 **GO / PASS**; Modules **04–12 UNLOCKED**.
+
 ## Sprint 06-A Finite Proof / Module 01 NO-GO
 
 Baseline `8929adfd10f245ec0dac70b5304f1a2b445e7357`. Independently replayed
