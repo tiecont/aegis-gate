@@ -1,4 +1,9 @@
-//! Bootstrap policy gate only. Runtime policy evaluation starts after feasibility.
+//! Bootstrap policy gate and runtime policy evaluation modules (routing, auth, rate limiting, circuit breaking).
+
+pub mod auth;
+pub mod circuit;
+pub mod ratelimit;
+pub mod router;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DenyReason {

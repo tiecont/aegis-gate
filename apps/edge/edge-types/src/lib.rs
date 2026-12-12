@@ -1,4 +1,8 @@
 //! Shared foundation wire invariants. This crate does not authenticate snapshots.
+pub mod codec;
+pub mod snapshot;
+pub mod telemetry;
+
 use serde::{Deserialize, Serialize};
 use std::fmt;
 use uuid::Uuid;
