@@ -687,6 +687,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project}/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listCertificates"];
+        put?: never;
+        post: operations["createCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/certificates/{id}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["rotateCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/api-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listApiKeys"];
+        put?: never;
+        post: operations["createApiKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/api-keys/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["revokeApiKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/rate-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listRateLimitPolicies"];
+        put?: never;
+        post: operations["upsertRateLimitPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/nodes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listEdgeNodes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getProjectUsageSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/nodes/heartbeat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["postInternalNodeHeartbeat"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/internal/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["postInternalUsage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -949,6 +1109,176 @@ export interface components {
         PublicationRollbackRequest: {
             generation: number;
             ttl_seconds: number;
+        };
+        TLSCertificate: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tenant_id: string;
+            /** Format: uuid */
+            domain_id: string;
+            fingerprint_sha256: string;
+            subject_alt_names: string[];
+            issuer: string;
+            /** Format: date-time */
+            not_before: string;
+            /** Format: date-time */
+            not_after: string;
+            /** @enum {string} */
+            status: "pending" | "active" | "rotated" | "revoked" | "expired";
+            secret_ref: string;
+            /** Format: uuid */
+            rotated_from_id?: string;
+            is_expiring_soon: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        TLSCertificateCreate: {
+            /** Format: uuid */
+            domain_id: string;
+            fingerprint_sha256: string;
+            subject_alt_names: string[];
+            issuer: string;
+            /** Format: date-time */
+            not_before: string;
+            /** Format: date-time */
+            not_after: string;
+            secret_ref: string;
+            /** @enum {string} */
+            status?: "pending" | "active";
+        };
+        TLSCertificateRotate: {
+            fingerprint_sha256: string;
+            subject_alt_names?: string[];
+            issuer: string;
+            /** Format: date-time */
+            not_before: string;
+            /** Format: date-time */
+            not_after: string;
+            secret_ref: string;
+        };
+        APIKey: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tenant_id: string;
+            name: string;
+            key_prefix: string;
+            scopes: string[];
+            /** Format: date-time */
+            expires_at?: string;
+            /** Format: date-time */
+            revoked_at?: string;
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        APIKeyCreateRequest: {
+            name: string;
+            scopes: string[];
+            /** Format: date-time */
+            expires_at?: string;
+        };
+        APIKeyCreateResponse: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tenant_id: string;
+            name: string;
+            key_prefix: string;
+            scopes: string[];
+            /** Format: date-time */
+            expires_at?: string;
+            /** Format: date-time */
+            revoked_at?: string;
+            created_by: string;
+            /** Format: date-time */
+            created_at: string;
+            token?: string;
+        };
+        RateLimitPolicy: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tenant_id: string;
+            policy_id: string;
+            requests_per_minute: number;
+            burst: number;
+            /** @enum {string} */
+            fail_mode: "closed" | "local_fallback";
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        RateLimitPolicyUpsert: {
+            policy_id: string;
+            requests_per_minute: number;
+            burst: number;
+            /** @enum {string} */
+            fail_mode: "closed" | "local_fallback";
+        };
+        EdgeNode: {
+            node_id: string;
+            /** Format: uuid */
+            deployment_id: string;
+            tenant_scope: string[];
+            applied_generation: number;
+            published_generation: number;
+            generation_drift: number;
+            is_drifted: boolean;
+            lkg_active: boolean;
+            /** @enum {string} */
+            status: "healthy" | "degraded" | "drifted" | "offline" | "bootstrapping";
+            /** Format: date-time */
+            last_seen_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        EdgeNodeHeartbeatRequest: {
+            node_id: string;
+            /** Format: uuid */
+            deployment_id: string;
+            tenant_scope: string[];
+            applied_generation: number;
+            lkg_active: boolean;
+            /** @enum {string} */
+            status: "healthy" | "degraded" | "drifted" | "offline" | "bootstrapping";
+            /** Format: date-time */
+            last_seen_at: string;
+        };
+        UsageIngestRequest: {
+            /** Format: uuid */
+            tenant_id: string;
+            /** Format: uuid */
+            route_id?: string;
+            dedupe_id: string;
+            request_count: number;
+            bytes_in: number;
+            bytes_out: number;
+            status_2xx: number;
+            status_4xx: number;
+            status_5xx: number;
+            /** Format: date-time */
+            window_start: string;
+        };
+        UsageIngestResponse: {
+            dedupe_id: string;
+            accepted: boolean;
+            deduplicated: boolean;
+        };
+        UsageSummary: {
+            /** Format: uuid */
+            tenant_id: string;
+            request_count: number;
+            bytes_in: number;
+            bytes_out: number;
+            status_2xx: number;
+            status_4xx: number;
+            status_5xx: number;
+            entry_count: number;
         };
     };
     responses: {
@@ -2727,6 +3057,425 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Publication"];
+                };
+            };
+            400: components["responses"]["Unavailable"];
+            401: components["responses"]["Unavailable"];
+            404: components["responses"]["Unavailable"];
+            409: components["responses"]["Unavailable"];
+            429: components["responses"]["Unavailable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listCertificates: {
+        parameters: {
+            query?: {
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful platform operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TLSCertificate"][];
+                };
+            };
+            400: components["responses"]["Unavailable"];
+            401: components["responses"]["Unavailable"];
+            404: components["responses"]["Unavailable"];
+            409: components["responses"]["Unavailable"];
+            429: components["responses"]["Unavailable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createCertificate: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: string;
+                "X-CSRF-Token": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TLSCertificateCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful platform operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TLSCertificate"];
+                };
+            };
+            400: components["responses"]["Unavailable"];
+            401: components["responses"]["Unavailable"];
+            404: components["responses"]["Unavailable"];
+            409: components["responses"]["Unavailable"];
+            429: components["responses"]["Unavailable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    rotateCertificate: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: string;
+                "X-CSRF-Token": string;
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                project: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TLSCertificateRotate"];
+            };
+        };
+        responses: {
+            /** @description Successful platform operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TLSCertificate"];
+                };
+            };
+            400: components["responses"]["Unavailable"];
+            401: components["responses"]["Unavailable"];
+            404: components["responses"]["Unavailable"];
+            409: components["responses"]["Unavailable"];
+            429: components["responses"]["Unavailable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listApiKeys: {
+        parameters: {
+            query?: {
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful platform operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIKey"][];
+                };
+            };
+            400: components["responses"]["Unavailable"];
+            401: components["responses"]["Unavailable"];
+            404: components["responses"]["Unavailable"];
+            409: components["responses"]["Unavailable"];
+            429: components["responses"]["Unavailable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    createApiKey: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: string;
+                "X-CSRF-Token": string;
+                "Idempotency-Key": string;
+            };
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["APIKeyCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful platform operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIKeyCreateResponse"];
+                };
+            };
+            400: components["responses"]["Unavailable"];
+            401: components["responses"]["Unavailable"];
+            404: components["responses"]["Unavailable"];
+            409: components["responses"]["Unavailable"];
+            429: components["responses"]["Unavailable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    revokeApiKey: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: string;
+                "X-CSRF-Token": string;
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                project: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful platform operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIKey"];
+                };
+            };
+            400: components["responses"]["Unavailable"];
+            401: components["responses"]["Unavailable"];
+            404: components["responses"]["Unavailable"];
+            409: components["responses"]["Unavailable"];
+            429: components["responses"]["Unavailable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listRateLimitPolicies: {
+        parameters: {
+            query?: {
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful platform operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateLimitPolicy"][];
+                };
+            };
+            400: components["responses"]["Unavailable"];
+            401: components["responses"]["Unavailable"];
+            404: components["responses"]["Unavailable"];
+            409: components["responses"]["Unavailable"];
+            429: components["responses"]["Unavailable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    upsertRateLimitPolicy: {
+        parameters: {
+            query?: never;
+            header: {
+                Origin: string;
+                "X-CSRF-Token": string;
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RateLimitPolicyUpsert"];
+            };
+        };
+        responses: {
+            /** @description Successful platform operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RateLimitPolicy"];
+                };
+            };
+            400: components["responses"]["Unavailable"];
+            401: components["responses"]["Unavailable"];
+            404: components["responses"]["Unavailable"];
+            409: components["responses"]["Unavailable"];
+            429: components["responses"]["Unavailable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listEdgeNodes: {
+        parameters: {
+            query?: {
+                after?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful platform operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EdgeNode"][];
+                };
+            };
+            400: components["responses"]["Unavailable"];
+            401: components["responses"]["Unavailable"];
+            404: components["responses"]["Unavailable"];
+            409: components["responses"]["Unavailable"];
+            429: components["responses"]["Unavailable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getProjectUsageSummary: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                project: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful platform operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageSummary"];
+                };
+            };
+            400: components["responses"]["Unavailable"];
+            401: components["responses"]["Unavailable"];
+            404: components["responses"]["Unavailable"];
+            409: components["responses"]["Unavailable"];
+            429: components["responses"]["Unavailable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    postInternalNodeHeartbeat: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EdgeNodeHeartbeatRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful platform operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EdgeNode"];
+                };
+            };
+            400: components["responses"]["Unavailable"];
+            401: components["responses"]["Unavailable"];
+            404: components["responses"]["Unavailable"];
+            409: components["responses"]["Unavailable"];
+            429: components["responses"]["Unavailable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    postInternalUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsageIngestRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful platform operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageIngestResponse"];
+                };
+            };
+            400: components["responses"]["Unavailable"];
+            401: components["responses"]["Unavailable"];
+            404: components["responses"]["Unavailable"];
+            409: components["responses"]["Unavailable"];
+            429: components["responses"]["Unavailable"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getMetrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Prometheus text exposition metrics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
                 };
             };
             400: components["responses"]["Unavailable"];

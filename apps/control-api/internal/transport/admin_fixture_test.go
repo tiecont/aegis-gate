@@ -66,6 +66,11 @@ type adminLab struct {
 
 func newAdminLab(t *testing.T) *adminLab {
 	t.Helper()
+	return newAdminLabWithInternalToken(t, "")
+}
+
+func newAdminLabWithInternalToken(t *testing.T, internalToken string) *adminLab {
+	t.Helper()
 	if os.Getenv("AEGIS_TENANCY_INTEGRATION") != "1" {
 		t.Skip("explicit local database integration requires AEGIS_TENANCY_INTEGRATION=1")
 	}
@@ -247,7 +252,7 @@ func newAdminLab(t *testing.T) *adminLab {
 		}
 	}))
 	t.Cleanup(lab.server.Close)
-	h, err := NewAdminHandler(AdminConfig{Service: &application.Service{Store: store, Resolver: lab.dns}, Identity: verifier, Origin: lab.server.URL, DNS: lab.dns})
+	h, err := NewAdminHandler(AdminConfig{Service: &application.Service{Store: store, Resolver: lab.dns}, Identity: verifier, Origin: lab.server.URL, DNS: lab.dns, InternalToken: internalToken})
 	if err != nil {
 		t.Fatal(err)
 	}

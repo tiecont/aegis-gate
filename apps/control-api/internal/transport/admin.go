@@ -25,10 +25,11 @@ const csrfCookie = "__Host-aegis-csrf"
 const loginCookie = "__Host-aegis-login"
 
 type AdminConfig struct {
-	Service  *application.Service
-	Identity *identity.Verifier
-	Origin   string
-	DNS      persistence.TXTResolver
+	Service       *application.Service
+	Identity      *identity.Verifier
+	Origin        string
+	DNS           persistence.TXTResolver
+	InternalToken string
 }
 
 type window struct {
@@ -41,6 +42,7 @@ type adminHandler struct {
 	authority string
 	mu        sync.Mutex
 	limits    map[string]window
+	metrics   *controlMetrics
 }
 
 func NewAdminHandler(config AdminConfig) (http.Handler, error) {
@@ -48,7 +50,7 @@ func NewAdminHandler(config AdminConfig) (http.Handler, error) {
 	if err != nil || u.Scheme != "https" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || u.Path != "" || u.Opaque != "" || net.ParseIP(u.Hostname()) == nil || !net.ParseIP(u.Hostname()).IsLoopback() || config.Service == nil || config.Service.Store == nil || config.Identity == nil {
 		return nil, errors.New("local management requires explicit HTTPS loopback origin, persistence and OIDC")
 	}
-	h := &adminHandler{config: config, mux: http.NewServeMux(), authority: u.Host, limits: make(map[string]window)}
+	h := &adminHandler{config: config, mux: http.NewServeMux(), authority: u.Host, limits: make(map[string]window), metrics: newControlMetrics()}
 	h.mux.HandleFunc("GET /v1/login", h.login)
 	h.mux.HandleFunc("GET /v1/callback", h.callback)
 	h.protected("GET /v1/session", func(w http.ResponseWriter, r *http.Request, p persistence.Principal) { h.write(w, 200, p) })
@@ -62,6 +64,7 @@ func NewAdminHandler(config AdminConfig) (http.Handler, error) {
 	h.protected("GET /v1/projects/{project}/audit", h.audit)
 	h.registerAcceptance()
 	h.registerPublication()
+	h.registerPlatform()
 	h.protected("POST /v1/projects/{project}/domains/{id}/verifications", func(w http.ResponseWriter, r *http.Request, p persistence.Principal) {
 		job, err := h.config.Service.Store.QueueDomainVerification(r.Context(), p, r.PathValue("project"), r.PathValue("id"))
 		h.result(w, r, job, err)
@@ -145,15 +148,19 @@ func (h *adminHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
 	w.Header().Set("Referrer-Policy", "no-referrer")
+	rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+	defer func() {
+		h.metrics.observeHTTP(r.Method, routeLabel(r), rec.status)
+	}()
 	if r.TLS == nil || r.Host != h.authority {
-		h.fail(w, r, domain.ErrDenied)
+		h.fail(rec, r, domain.ErrDenied)
 		return
 	}
 	if r.Method == http.MethodOptions {
-		h.fail(w, r, domain.ErrDenied)
+		h.fail(rec, r, domain.ErrDenied)
 		return
 	}
-	h.mux.ServeHTTP(w, r)
+	h.mux.ServeHTTP(rec, r)
 }
 
 func (h *adminHandler) protected(pattern string, next func(http.ResponseWriter, *http.Request, persistence.Principal)) {

@@ -13,26 +13,39 @@ import (
 )
 
 func NewHandler() http.Handler {
+	metrics := newControlMetrics()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		id, err := contracts.RequestID()
 		if err != nil {
 			http.Error(w, "request unavailable", http.StatusServiceUnavailable)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		w.Header().Set("Cache-Control", "no-store")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Header().Set("X-Request-ID", id)
+		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		route := "unmatched"
+		defer func() {
+			metrics.observeHTTP(r.Method, route, rec.status)
+		}()
+		rec.Header().Set("Content-Type", "application/json")
+		rec.Header().Set("Cache-Control", "no-store")
+		rec.Header().Set("X-Content-Type-Options", "nosniff")
+		rec.Header().Set("X-Request-ID", id)
 		if r.Method == http.MethodGet && r.URL.Path == "/healthz" {
-			_ = json.NewEncoder(w).Encode(contracts.Health{Service: "control-api", Status: "alive"})
+			route = "/healthz"
+			_ = json.NewEncoder(rec).Encode(contracts.Health{Service: "control-api", Status: "alive"})
+			return
+		}
+		if r.Method == http.MethodGet && r.URL.Path == "/metrics" {
+			route = "/metrics"
+			metrics.writePrometheus(rec, r, nil)
 			return
 		}
 		code, message, status := "not_found", "Resource unavailable", http.StatusNotFound
 		if r.Method == http.MethodGet && r.URL.Path == "/readyz" {
+			route = "/readyz"
 			code, message, status = "not_ready", "Control plane is not configured", http.StatusServiceUnavailable
 		}
-		w.WriteHeader(status)
-		_ = json.NewEncoder(w).Encode(contracts.ErrorEnvelope{Error: contracts.ErrorDetail{Code: code, Message: message, RequestID: id}})
+		rec.WriteHeader(status)
+		_ = json.NewEncoder(rec).Encode(contracts.ErrorEnvelope{Error: contracts.ErrorDetail{Code: code, Message: message, RequestID: id}})
 	})
 }
 
