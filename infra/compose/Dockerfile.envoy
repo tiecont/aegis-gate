@@ -1,0 +1,9 @@
+# Disposable local dependency only; production image release/signing stays gated.
+FROM envoyproxy/envoy@sha256:09ca6f2140a61ad8df11779a4a30d52b48433d444466328494f9188c9c35eded AS upstream
+FROM gcr.io/distroless/base-debian13@sha256:923cd61432dc06a56a66d41059814c462411d341c2e5aec92f3f281667a6dd69
+COPY --from=upstream /usr/local/bin/envoy /usr/local/bin/envoy
+COPY --from=upstream /etc/envoy /etc/envoy
+ENTRYPOINT ["/usr/local/bin/envoy"]
+CMD ["-c", "/etc/envoy/envoy.yaml"]
+LABEL org.aegisgate.scope="unsafe-local-fixture" \
+      org.aegisgate.base="envoyproxy/envoy@sha256:09ca6f2140a61ad8df11779a4a30d52b48433d444466328494f9188c9c35eded"

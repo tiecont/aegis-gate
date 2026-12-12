@@ -31,7 +31,7 @@ const temp = await fs.mkdtemp(path.join(os.tmpdir(), "aegis-gate-selftest-"));
 try {
   await fs.writeFile(
     path.join(temp, "go.mod"),
-    "module aegisgate.dev/selftest\ngo 1.27.4\n",
+    "module aegisgate.dev/selftest\ngo 1.27.5\n",
   );
   await fs.writeFile(path.join(temp, "main.go"), vetInput);
   const brokenLint = spawnSync("go", ["vet", "./..."], {
@@ -87,7 +87,7 @@ if (process.argv.includes("--scanner")) {
     await fs.mkdir(path.join(database, "ID"));
     await fs.writeFile(
       path.join(directory, "go.mod"),
-      "module aegisgate.dev/scanner-fixture\ngo 1.27.4\n",
+      "module aegisgate.dev/scanner-fixture\ngo 1.27.5\n",
     );
     await fs.writeFile(
       path.join(directory, "main.go"),
@@ -133,7 +133,7 @@ if (process.argv.includes("--scanner")) {
     const args = ["-db=file://" + database, "-scan=module"];
     const toolchain = spawnSync("go", ["env", "GOROOT"], {
       encoding: "utf8",
-      env: { ...process.env, GOTOOLCHAIN: "go1.27.4" },
+      env: { ...process.env, GOTOOLCHAIN: "go1.27.5" },
     });
     assert.equal(toolchain.status, 0, toolchain.stderr);
     const options = {

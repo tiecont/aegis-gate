@@ -1,11 +1,11 @@
 SHELL := /bin/bash
 .SHELLFLAGS := -euo pipefail -c
-GO := GOTOOLCHAIN=go1.27.4 go
+GO := GOTOOLCHAIN=go1.27.5 go
 COMPOSE := docker compose --env-file .local/compose.env --env-file .local/fixture-images.env -f infra/compose/compose.yaml
 GO_PACKAGES := ./apps/control-api/... ./apps/config-publisher/... ./internal/... ./packages/test-fixtures/...
 NODE_CMD = $$(scripts/node-path.sh)
 NODE_PATH = $$(dirname "$(NODE_CMD)")
-export GOTOOLCHAIN := go1.27.4
+export GOTOOLCHAIN := go1.27.5
 
 .PHONY: bootstrap fmt fmt-check lint unit integration security-negative build check dev-up dev-down fixtures contracts-generate security-scan gate-selftest fixture-images
 bootstrap:
