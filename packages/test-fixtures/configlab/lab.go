@@ -25,7 +25,31 @@ import (
 	"github.com/nats-io/nats.go"
 )
 
-const NATSImage = "nats:2.15.2-alpine@sha256:afae2fdbe2e326c65e1246cb83b9d05d319188734f3bd577ac8072daae78a10f"
+func resolveNATSImage() (string, error) {
+	if image := strings.TrimSpace(os.Getenv("AEGIS_NATS_IMAGE")); image != "" {
+		return image, nil
+	}
+	dir, err := os.Getwd()
+	if err != nil {
+		return "", fmt.Errorf("resolve working directory for NATS fixture image: %w", err)
+	}
+	for {
+		candidate := filepath.Join(dir, ".local", "fixture-images.env")
+		if data, readErr := os.ReadFile(candidate); readErr == nil {
+			for _, line := range strings.Split(string(data), "\n") {
+				if val, ok := strings.CutPrefix(strings.TrimSpace(line), "AEGIS_NATS_IMAGE="); ok && val != "" {
+					return val, nil
+				}
+			}
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		dir = parent
+	}
+	return "", fmt.Errorf("AEGIS_NATS_IMAGE not set and .local/fixture-images.env missing; run make fixture-images")
+}
 
 type NATSFixture struct {
 	Endpoint  string
@@ -139,7 +163,11 @@ authorization { users: [
 	}
 	listenAddress := portReservation.Addr().String()
 	_ = portReservation.Close()
-	cmd := exec.Command("docker", "run", "--detach", "--name", f.name, "--pull=never", "--cap-drop=ALL", "--security-opt=no-new-privileges:true", "--read-only", "--user", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()), "--mount", "type=bind,src="+filepath.Join(directory, "data")+",dst=/data", "--publish", listenAddress+":4222", "--mount", "type=bind,src="+directory+",dst=/fixtures,readonly", NATSImage, "-c", "/fixtures/nats.conf")
+	natsImage, err := resolveNATSImage()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("docker", "run", "--detach", "--name", f.name, "--pull=never", "--cap-drop=ALL", "--security-opt=no-new-privileges:true", "--read-only", "--user", fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()), "--mount", "type=bind,src="+filepath.Join(directory, "data")+",dst=/data", "--publish", listenAddress+":4222", "--mount", "type=bind,src="+directory+",dst=/fixtures,readonly", natsImage, "-c", "/fixtures/nats.conf")
 	if _, err = cmd.Output(); err != nil {
 		t.Fatal("owned NATS fixture start unavailable")
 	}

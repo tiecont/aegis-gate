@@ -22,7 +22,8 @@ services:
       retries: 30
     networks: [lab]
   redis:
-    image: redis:8.10.3-alpine@sha256:71885d8cc6e42f2bc0aa2eb853bfc4be200b5108a46ac50e117ae1df0531fb80
+    image: "${AEGIS_REDIS_IMAGE:?run make fixture-images}"
+    pull_policy: never
     user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -44,7 +45,8 @@ services:
       retries: 30
     networks: [lab]
   nats:
-    image: nats:2.15.2-alpine@sha256:afae2fdbe2e326c65e1246cb83b9d05d319188734f3bd577ac8072daae78a10f
+    image: "${AEGIS_NATS_IMAGE:?run make fixture-images}"
+    pull_policy: never
     command: ["-c", "/run/secrets/nats-config"]
     secrets: [nats-config]
     ports: ["127.0.0.1:54222:4222"]
