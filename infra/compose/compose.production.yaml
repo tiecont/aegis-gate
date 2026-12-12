@@ -1,0 +1,298 @@
+name: aegisgate-production
+
+services:
+  postgres:
+    image: "${AEGIS_POSTGRES_IMAGE:-postgres:18.7-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58}"
+    user: "${AEGIS_POSTGRES_UID:-70}:${AEGIS_POSTGRES_GID:-70}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - "no-new-privileges:true"
+    environment:
+      POSTGRES_DB: "${AEGIS_POSTGRES_DB:?AEGIS_POSTGRES_DB is required}"
+      POSTGRES_USER: "${AEGIS_POSTGRES_USER:?AEGIS_POSTGRES_USER is required}"
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres-password
+      PGDATA: /var/lib/postgresql/data/pgdata
+    secrets:
+      - postgres-password
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=64m
+      - /var/run/postgresql:rw,noexec,nosuid,size=16m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    restart: unless-stopped
+    networks: [backend]
+
+  redis:
+    image: "${AEGIS_REDIS_IMAGE:-redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2}"
+    user: "${AEGIS_REDIS_UID:-999}:${AEGIS_REDIS_GID:-999}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - "no-new-privileges:true"
+    entrypoint: ["redis-server", "/run/secrets/redis-config"]
+    secrets:
+      - redis-config
+      - redis-password
+    tmpfs:
+      - /data:rw,noexec,nosuid,size=128m
+      - /tmp:rw,noexec,nosuid,size=16m
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=$$(cat /run/secrets/redis-password) redis-cli --no-auth-warning ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+    networks: [backend]
+
+  nats:
+    image: "${AEGIS_NATS_IMAGE:-nats:2.15.3@sha256:6d7d130826bfe0aab94096ad635de3475b963b128e0a5788ba84fe9f76c51961}"
+    user: "${AEGIS_NATS_UID:-1000}:${AEGIS_NATS_GID:-1000}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - "no-new-privileges:true"
+    command: ["-c", "/run/secrets/nats-config"]
+    secrets:
+      - nats-config
+      - nats-tls-cert
+      - nats-tls-key
+      - nats-ca
+    volumes:
+      - nats-data:/data
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8222/healthz?js-enabled-only=true"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+    networks: [backend]
+
+  control-api:
+    image: "${AEGIS_CONTROL_API_IMAGE:-aegisgate-control-api:v1.0.0}"
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.control-api
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - "no-new-privileges:true"
+    command:
+      - "-listen"
+      - "127.0.0.1:8080"
+      - "-management-config"
+      - "/run/secrets/control-api-config.json"
+    ports:
+      - "127.0.0.1:8080:8080"
+    secrets:
+      - source: control-api-config
+        target: /run/secrets/control-api-config.json
+        mode: 0400
+      - source: control-api-tls-cert
+        target: /run/secrets/control-api-tls.pem
+        mode: 0444
+      - source: control-api-tls-key
+        target: /run/secrets/control-api-tls.key
+        mode: 0400
+      - source: oidc-ca
+        target: /run/secrets/oidc-ca.pem
+        mode: 0444
+      - source: internal-token
+        target: /run/secrets/internal-token
+        mode: 0400
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [backend]
+
+  config-publisher:
+    image: "${AEGIS_CONFIG_PUBLISHER_IMAGE:-aegisgate-config-publisher:v1.0.0}"
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.config-publisher
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - "no-new-privileges:true"
+    command:
+      - "-local-config"
+      - "/run/secrets/config-publisher.json"
+      - "-metrics-listen"
+      - "127.0.0.1:9091"
+    ports:
+      - "127.0.0.1:9091:9091"
+    secrets:
+      - source: config-publisher-config
+        target: /run/secrets/config-publisher.json
+        mode: 0400
+      - source: signing-key
+        target: /run/secrets/signing-key.pem
+        mode: 0400
+      - source: nats-ca
+        target: /run/secrets/nats-ca.pem
+        mode: 0444
+      - source: nats-client-cert
+        target: /run/secrets/nats-client.pem
+        mode: 0444
+      - source: nats-client-key
+        target: /run/secrets/nats-client.key
+        mode: 0400
+    volumes:
+      - publisher-artifacts:/var/lib/aegisgate/artifacts
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [backend]
+
+  edge-server:
+    image: "${AEGIS_EDGE_IMAGE:-aegisgate-edge:v1.0.0}"
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.edge
+    user: "65532:65532"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - "no-new-privileges:true"
+    command:
+      - "--config"
+      - "/etc/aegisgate/runtime.json"
+    ports:
+      - "${AEGIS_EDGE_BIND_IP:-0.0.0.0}:8443:8443"
+      - "127.0.0.1:9100:9100"
+    secrets:
+      - source: edge-runtime-config
+        target: /etc/aegisgate/runtime.json
+        mode: 0400
+      - source: edge-trust-bundle
+        target: /etc/aegisgate/trust.json
+        mode: 0444
+      - source: edge-snapshot
+        target: /etc/aegisgate/snapshot.json
+        mode: 0444
+      - source: edge-tls-cert
+        target: /run/secrets/edge-tls.pem
+        mode: 0444
+      - source: edge-tls-key
+        target: /run/secrets/edge-tls.key
+        mode: 0400
+      - source: origin-ca
+        target: /run/secrets/origin-ca.pem
+        mode: 0444
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [edge_ingress, backend]
+
+  dashboard:
+    image: "${AEGIS_DASHBOARD_IMAGE:-aegisgate-dashboard:v1.0.0}"
+    build:
+      context: ../..
+      dockerfile: infra/docker/Dockerfile.dashboard
+    user: "1000:1000"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - "no-new-privileges:true"
+    environment:
+      NODE_ENV: production
+      NEXT_TELEMETRY_DISABLED: "1"
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+      AEGIS_CONTROL_API_URL: "${AEGIS_CONTROL_API_URL:?AEGIS_CONTROL_API_URL is required}"
+    ports:
+      - "127.0.0.1:3000:3000"
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m
+      - /app/.next/cache:rw,noexec,nosuid,size=64m,uid=1000,gid=1000
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then((r) => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    depends_on:
+      - control-api
+    restart: unless-stopped
+    networks: [backend]
+
+networks:
+  edge_ingress:
+    driver: bridge
+  backend:
+    driver: bridge
+    internal: true
+
+volumes:
+  postgres-data:
+  nats-data:
+  publisher-artifacts:
+
+secrets:
+  postgres-password:
+    file: "${AEGIS_SECRETS_DIR:?AEGIS_SECRETS_DIR is required}/postgres-password"
+  redis-password:
+    file: "${AEGIS_SECRETS_DIR:?AEGIS_SECRETS_DIR is required}/redis-password"
+  redis-config:
+    file: "${AEGIS_SECRETS_DIR:?AEGIS_SECRETS_DIR is required}/redis.conf"
+  nats-config:
+    file: "${AEGIS_SECRETS_DIR:?AEGIS_SECRETS_DIR is required}/nats.conf"
+  nats-tls-cert:
+    file: "${AEGIS_SECRETS_DIR:?AEGIS_SECRETS_DIR is required}/nats-tls.pem"
+  nats-tls-key:
+    file: "${AEGIS_SECRETS_DIR:?AEGIS_SECRETS_DIR is required}/nats-tls.key"
+  nats-ca:
+    file: "${AEGIS_SECRETS_DIR:?AEGIS_SECRETS_DIR is required}/nats-ca.pem"
+  nats-client-cert:
+    file: "${AEGIS_SECRETS_DIR:?AEGIS_SECRETS_DIR is required}/nats-client.pem"
+  nats-client-key:
+    file: "${AEGIS_SECRETS_DIR:?AEGIS_SECRETS_DIR is required}/nats-client.key"
+  control-api-config:
+    file: "${AEGIS_SECRETS_DIR:?AEGIS_SECRETS_DIR is required}/control-api-config.json"
+  control-api-tls-cert:
+    file: "${AEGIS_SECRETS_DIR:?AEGIS_SECRETS_DIR is required}/control-api-tls.pem"
+  control-api-tls-key:
+    file: "${AEGIS_SECRETS_DIR:?AEGIS_SECRETS_DIR is required}/control-api-tls.key"
+  oidc-ca:
+    file: "${AEGIS_SECRETS_DIR:?AEGIS_SECRETS_DIR is required}/oidc-ca.pem"
+  internal-token:
+    file: "${AEGIS_SECRETS_DIR:?AEGIS_SECRETS_DIR is required}/internal-token"
+  config-publisher-config:
+    file: "${AEGIS_SECRETS_DIR:?AEGIS_SECRETS_DIR is required}/config-publisher.json"
+  signing-key:
+    file: "${AEGIS_SECRETS_DIR:?AEGIS_SECRETS_DIR is required}/signing-key.pem"
+  edge-runtime-config:
+    file: "${AEGIS_SECRETS_DIR:?AEGIS_SECRETS_DIR is required}/edge-runtime.json"
+  edge-trust-bundle:
+    file: "${AEGIS_SECRETS_DIR:?AEGIS_SECRETS_DIR is required}/edge-trust.json"
+  edge-snapshot:
+    file: "${AEGIS_SECRETS_DIR:?AEGIS_SECRETS_DIR is required}/edge-snapshot.json"
+  edge-tls-cert:
+    file: "${AEGIS_SECRETS_DIR:?AEGIS_SECRETS_DIR is required}/edge-tls.pem"
+  edge-tls-key:
+    file: "${AEGIS_SECRETS_DIR:?AEGIS_SECRETS_DIR is required}/edge-tls.key"
+  origin-ca:
+    file: "${AEGIS_SECRETS_DIR:?AEGIS_SECRETS_DIR is required}/origin-ca.pem"

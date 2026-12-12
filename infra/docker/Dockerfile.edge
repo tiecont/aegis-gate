@@ -1,0 +1,21 @@
+# syntax=docker/dockerfile:1.7
+FROM rust:1.99.1-slim@sha256:f6c4a35d21dbb3c89d7a8d056c193e94fc09037f2b58dd858b09c39a47dd02d7 AS builder
+
+WORKDIR /src/apps/edge
+COPY apps/edge/Cargo.toml apps/edge/Cargo.lock ./
+COPY apps/edge/edge-types ./edge-types
+COPY apps/edge/policy-engine ./policy-engine
+COPY apps/edge/config-agent ./config-agent
+COPY apps/edge/edge-server ./edge-server
+
+RUN cargo build --release --locked --bin edge-server --bin config-agent
+
+FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
+
+COPY --from=builder /src/apps/edge/target/release/edge-server /usr/local/bin/edge-server
+COPY --from=builder /src/apps/edge/target/release/config-agent /usr/local/bin/config-agent
+
+USER nonroot:nonroot
+EXPOSE 8443
+ENTRYPOINT ["/usr/local/bin/edge-server"]
+CMD ["--check"]
