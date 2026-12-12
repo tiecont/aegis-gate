@@ -1,5 +1,6 @@
 mod body;
 mod config;
+mod strict_h1;
 
 use arc_swap::ArcSwap;
 use body::{ProxyBody, Streaming, empty};
@@ -292,7 +293,13 @@ async fn run() -> Result<(), Failure> {
                         let mut builder = hyper::server::conn::http1::Builder::new();
                         builder.timer(TokioTimer::new()).header_read_timeout(Duration::from_secs(2))
                             .max_headers(64).max_header_size(32768).max_buf_size(32768).half_close(false);
-                        let _ = builder.serve_connection(TokioIo::new(tls), service).with_upgrades().await;
+                        let _ = builder
+                            .serve_connection(
+                                TokioIo::new(strict_h1::StrictHttp1Io::new(tls)),
+                                service,
+                            )
+                            .with_upgrades()
+                            .await;
                     }
                 });
             }
