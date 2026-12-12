@@ -5,13 +5,29 @@ resolver = "2"
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.85"
+rust-version = "1.99"
 license = "Apache-2.0"
 publish = false
 
 [workspace.dependencies]
+arc-swap = "=1.9.5"
+bytes = "=1.12.1"
+http = "=1.5.0"
+http-body-util = "=0.1.5"
+httparse = "=1.10.1"
+hyper = { version = "=1.12.0", features = ["client", "server", "http1", "http2"] }
+hyper-rustls = { version = "=0.27.10", default-features = false, features = ["http1", "http2", "ring", "tls12"] }
+hyper-timeout = "=0.5.2"
+hyper-util = { version = "=0.1.21", features = ["client-legacy", "http1", "http2", "server", "tokio"] }
+ring = "=0.17.14"
+rustls = { version = "=0.23.46", default-features = false, features = ["std", "ring", "tls12"] }
+rustls-pki-types = { version = "=1.16.0", features = ["std"] }
 serde = { version = "=1.0.229", features = ["derive"] }
 serde_json = "=1.0.157"
-uuid = { version = "=1.29.3", features = ["serde"] }
+tokio = { version = "=1.54.1", features = ["macros", "rt-multi-thread", "net", "time", "io-util", "signal", "sync"] }
+tokio-rustls = { version = "=0.26.6", default-features = false, features = ["ring", "tls12"] }
+tower-service = "=0.3.3"
+uuid = { version = "=1.29.3", features = ["serde", "v4"] }
 edge-types = { path = "edge-types" }
 policy-engine = { path = "policy-engine" }
+config-agent = { path = "config-agent" }
