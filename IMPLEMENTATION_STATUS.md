@@ -1,5 +1,53 @@
 # Implementation status
 
+## Modules 04–12 Implementation & C3 Security / Load / Chaos Validation PASS
+
+Baseline `3643330` (`feat/c3-security-load-chaos`). End-to-end Modules 04–12
+implementation and `C3` isolated loopback validation pass across the Rust data
+plane, Go control plane, Next.js dashboard, and locked local supply-chain gates:
+
+- **`C2-DATA` (`apps/edge`):** 41/41 workspace tests pass (21/21 `negative_`
+  security tests including dial-time SSRF blocking for `127.0.0.1` and
+  `169.254.169.254` when `allow_loopback_lab_origins: false`, strict HTTP/1.x
+  CL+TE/fragment rejection, JWT/API-key auth, snapshot verification, and config
+  file permission enforcement); 0 `cargo-audit` vulnerabilities.
+- **`C2-CTRL` (`apps/control-api`, `apps/config-publisher`, `internal/`):** 73
+  unit + 28 PostgreSQL integration + 33 negative tests pass, 0 `govulncheck`
+  vulnerabilities, OpenAPI/JSON-Schema contracts synchronized.
+- **`C2-UI` (`apps/dashboard`):** 5/5 unit + 2/2 integration suites pass, strict
+  CSP preserved, 0 high/critical `npm` vulnerabilities.
+- **`C3` Load, Chaos & Negative Security Drill
+  (`scripts/c3-load-chaos-verify.mjs` against release
+  `apps/edge/target/release/edge-server`):**
+  - **Load & Zero-Drop Atomic Hot-Reload (`gen 1 -> gen 2`):** 2,650 HTTPS
+    requests across 8 concurrent workers over 5.006s at **529.34 req/s**,
+    `p50 = 14.106 ms`, `p95 = 28.946 ms`, `p99 = 36.062 ms`, `peak_rss_bytes = 8,282,112`,
+    **0 dropped/failed requests** during live `AEGISGATE_CONFIG_V1` atomic
+    reload (`aegis_edge_config_generation 2` observed via `/metrics`).
+  - **Chaos Drill 1 (Control Plane Outage / Tampered & Replayed Snapshots):**
+    Corrupted-signature `generation: 3` and replayed `generation: 1` snapshots
+    rejected while traffic stayed `200 OK`, `/readyz` remained `200` at
+    `generation: 2`, and `aegis_edge_lkg_preserved_total` incremented by `2`.
+  - **Chaos Drill 2 (Rate Limit Overflow & Backend-Unavailable Fallback/Closed):**
+    Route burst overflow enforced `[200, 200, 200, 200, 429, 429]` with
+    `Retry-After: 1` and 0 origin bytes on rejected requests; secondary
+    `edge-server` with `rate_limit_backend_available: false` verified both
+    `local_fallback` halved cap (`[200, 200, 429, 429]`, 4 fallback alarms)
+    and `closed` (`503`, 0 origin bytes).
+  - **Chaos Drill 3 (Origin Outage, Circuit Breaker & Recovery):** 5
+    consecutive upstream connection failures (`502`) tripped `CircuitBreaker`
+    (`503`, `aegis_edge_circuit_open_total` incremented by `2`), followed by
+    cooldown and `200 OK` recovery after origin restoration.
+  - **Negative Security Suite (8/8 PASS):** Forged JWT (`401`), `alg:none` JWT
+    (`401`), expired JWT (`401`), missing credentials (`401`), invalid API key
+    (`401`), SNI/Host mismatch (`421`), raw TLS HTTP/1.1 CL+TE smuggling
+    (`400`), and raw TLS `#fragment` target (`400`) all produced **0 origin
+    dispatches**, **0 origin inbound bytes**, and **0 origin parse errors**,
+    with runtime secret redaction verified in `edge-server` logs.
+- **Evidence & Checksums:**
+  `evidence/module11-12-validation/c3-validation-results.json`,
+  `evidence/module11-12-validation/SHA256SUMS`.
+
 ## Module 01 GO / PASS — Hyper + `StrictHttp1Io` Strict-Ingress Selection
 
 Baseline `904a857ec3bc57cd977d63e2518a8dc61250a247`.
