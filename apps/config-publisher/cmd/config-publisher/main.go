@@ -64,7 +64,7 @@ func certPool(path string) (*x509.CertPool, error) {
 	}
 	return pool, nil
 }
-func localRun(ctx context.Context, path string) error {
+func localRun(ctx context.Context, path, metricsListen string) error {
 	raw, err := privateFile(path)
 	if err != nil {
 		return err
@@ -160,6 +160,22 @@ func localRun(ctx context.Context, path string) error {
 		_ = server.Shutdown(shutdown)
 	}()
 	worker := configpublish.Worker{Queue: runtime.Queue(), Store: store, Notifier: bus, Signer: signer, Trust: trust, Identity: "local-config-publisher", Lease: 30 * time.Second}
+	metrics := &publisherMetrics{}
+	if metricsListen != "" {
+		metricsSrv, err := newMetricsServer(metricsListen, metrics)
+		if err != nil {
+			return configpublish.ErrUnavailable
+		}
+		go func() {
+			_ = metricsSrv.ListenAndServe()
+		}()
+		defer func() {
+			shutdown, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			_ = metricsSrv.Shutdown(shutdown)
+		}()
+	}
+	metrics.ready.Store(true)
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
 	for {
@@ -175,7 +191,12 @@ func localRun(ctx context.Context, path string) error {
 			step, cancel := context.WithTimeout(ctx, 20*time.Second)
 			err = worker.RunOnce(step)
 			cancel()
-			if err != nil && !errors.Is(err, configpublish.ErrEmpty) {
+			if err == nil {
+				metrics.observeRun("success")
+			} else if errors.Is(err, configpublish.ErrEmpty) {
+				metrics.observeRun("empty")
+			} else {
+				metrics.observeRun("error")
 				fmt.Fprintln(os.Stderr, "local publication attempt failed; retry retained")
 			}
 		}
@@ -184,6 +205,7 @@ func localRun(ctx context.Context, path string) error {
 func main() {
 	check := flag.Bool("check", false, "emit foundation transport contract and exit")
 	local := flag.String("local-config", "", "explicit local fixture configuration; never production")
+	metricsListen := flag.String("metrics-listen", "", "optional loopback health/metrics HTTP listener")
 	flag.Parse()
 	if *check {
 		id, err := contracts.RequestID()
@@ -201,7 +223,7 @@ func main() {
 	}
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer cancel()
-	if localRun(ctx, *local) != nil {
+	if localRun(ctx, *local, *metricsListen) != nil {
 		fmt.Fprintln(os.Stderr, "local publisher unavailable")
 		os.Exit(1)
 	}

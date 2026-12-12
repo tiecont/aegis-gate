@@ -1114,6 +1114,696 @@
           "maximum": 86400
         }
       }
+    },
+    "TLSCertificate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "tenant_id",
+        "domain_id",
+        "fingerprint_sha256",
+        "subject_alt_names",
+        "issuer",
+        "not_before",
+        "not_after",
+        "status",
+        "secret_ref",
+        "is_expiring_soon",
+        "created_at",
+        "updated_at"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenant_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "domain_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "fingerprint_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "subject_alt_names": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          }
+        },
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "not_before": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "not_after": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "active",
+            "rotated",
+            "revoked",
+            "expired"
+          ]
+        },
+        "secret_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "rotated_from_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "is_expiring_soon": {
+          "type": "boolean"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "TLSCertificateCreate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "domain_id",
+        "fingerprint_sha256",
+        "subject_alt_names",
+        "issuer",
+        "not_before",
+        "not_after",
+        "secret_ref"
+      ],
+      "properties": {
+        "domain_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "fingerprint_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "subject_alt_names": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          }
+        },
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "not_before": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "not_after": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "secret_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "active"
+          ]
+        }
+      }
+    },
+    "TLSCertificateRotate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fingerprint_sha256",
+        "issuer",
+        "not_before",
+        "not_after",
+        "secret_ref"
+      ],
+      "properties": {
+        "fingerprint_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "subject_alt_names": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          }
+        },
+        "issuer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "not_before": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "not_after": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "secret_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        }
+      }
+    },
+    "APIKey": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "tenant_id",
+        "name",
+        "key_prefix",
+        "scopes",
+        "created_by",
+        "created_at"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenant_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "key_prefix": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 8
+        },
+        "scopes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "revoked_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "created_by": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "APIKeyCreateRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "scopes"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "scopes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "APIKeyCreateResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "tenant_id",
+        "name",
+        "key_prefix",
+        "scopes",
+        "created_by",
+        "created_at"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenant_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "key_prefix": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 8
+        },
+        "scopes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 32,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "revoked_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "created_by": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "token": {
+          "type": "string",
+          "minLength": 40,
+          "maxLength": 128
+        }
+      }
+    },
+    "RateLimitPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "tenant_id",
+        "policy_id",
+        "requests_per_minute",
+        "burst",
+        "fail_mode",
+        "created_at",
+        "updated_at"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenant_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "policy_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "requests_per_minute": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "burst": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "fail_mode": {
+          "type": "string",
+          "enum": [
+            "closed",
+            "local_fallback"
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "RateLimitPolicyUpsert": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "policy_id",
+        "requests_per_minute",
+        "burst",
+        "fail_mode"
+      ],
+      "properties": {
+        "policy_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "requests_per_minute": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "burst": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "fail_mode": {
+          "type": "string",
+          "enum": [
+            "closed",
+            "local_fallback"
+          ]
+        }
+      }
+    },
+    "EdgeNode": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "node_id",
+        "deployment_id",
+        "tenant_scope",
+        "applied_generation",
+        "published_generation",
+        "generation_drift",
+        "is_drifted",
+        "lkg_active",
+        "status",
+        "last_seen_at",
+        "updated_at"
+      ],
+      "properties": {
+        "node_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "deployment_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenant_scope": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "x-go-type": "string"
+          }
+        },
+        "applied_generation": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "published_generation": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "generation_drift": {
+          "type": "integer"
+        },
+        "is_drifted": {
+          "type": "boolean"
+        },
+        "lkg_active": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "healthy",
+            "degraded",
+            "drifted",
+            "offline",
+            "bootstrapping"
+          ]
+        },
+        "last_seen_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "EdgeNodeHeartbeatRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "node_id",
+        "deployment_id",
+        "tenant_scope",
+        "applied_generation",
+        "lkg_active",
+        "status",
+        "last_seen_at"
+      ],
+      "properties": {
+        "node_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "deployment_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "tenant_scope": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "format": "uuid",
+            "x-go-type": "string"
+          }
+        },
+        "applied_generation": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "lkg_active": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "healthy",
+            "degraded",
+            "drifted",
+            "offline",
+            "bootstrapping"
+          ]
+        },
+        "last_seen_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "UsageIngestRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tenant_id",
+        "dedupe_id",
+        "request_count",
+        "bytes_in",
+        "bytes_out",
+        "status_2xx",
+        "status_4xx",
+        "status_5xx",
+        "window_start"
+      ],
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "route_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "dedupe_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "request_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bytes_in": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bytes_out": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "status_2xx": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "status_4xx": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "status_5xx": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "window_start": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "UsageIngestResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dedupe_id",
+        "accepted",
+        "deduplicated"
+      ],
+      "properties": {
+        "dedupe_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "accepted": {
+          "type": "boolean"
+        },
+        "deduplicated": {
+          "type": "boolean"
+        }
+      }
+    },
+    "UsageSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "tenant_id",
+        "request_count",
+        "bytes_in",
+        "bytes_out",
+        "status_2xx",
+        "status_4xx",
+        "status_5xx",
+        "entry_count"
+      ],
+      "properties": {
+        "tenant_id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "request_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bytes_in": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bytes_out": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "status_2xx": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "status_4xx": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "status_5xx": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "entry_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
     }
   }
 }

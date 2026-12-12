@@ -25,6 +25,7 @@ type LocalAdminConfig struct {
 	TLSCertificate string `json:"tls_certificate"`
 	TLSPrivateKey  string `json:"tls_private_key"`
 	DNSResolver    string `json:"dns_resolver"`
+	InternalToken  string `json:"internal_token,omitempty"`
 }
 
 func privateFile(path string) ([]byte, error) {
@@ -104,7 +105,7 @@ func LocalAdminServer(ctx context.Context, addr, path string) (*http.Server, *pe
 		store.Close()
 		return nil, nil, nil, err
 	}
-	handler, err := NewAdminHandler(AdminConfig{Service: &application.Service{Store: store, Resolver: resolver}, Identity: verifier, Origin: config.Origin, DNS: resolver})
+	handler, err := NewAdminHandler(AdminConfig{Service: &application.Service{Store: store, Resolver: resolver}, Identity: verifier, Origin: config.Origin, DNS: resolver, InternalToken: config.InternalToken})
 	if err != nil {
 		store.Close()
 		return nil, nil, nil, err

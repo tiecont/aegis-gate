@@ -56,6 +56,60 @@ func (e DomainClaimState) Valid() bool {
 	}
 }
 
+// Defines values for EdgeNodeStatus.
+const (
+	EdgeNodeStatusBootstrapping EdgeNodeStatus = "bootstrapping"
+	EdgeNodeStatusDegraded      EdgeNodeStatus = "degraded"
+	EdgeNodeStatusDrifted       EdgeNodeStatus = "drifted"
+	EdgeNodeStatusHealthy       EdgeNodeStatus = "healthy"
+	EdgeNodeStatusOffline       EdgeNodeStatus = "offline"
+)
+
+// Valid indicates whether the value is a known member of the EdgeNodeStatus enum.
+func (e EdgeNodeStatus) Valid() bool {
+	switch e {
+	case EdgeNodeStatusBootstrapping:
+		return true
+	case EdgeNodeStatusDegraded:
+		return true
+	case EdgeNodeStatusDrifted:
+		return true
+	case EdgeNodeStatusHealthy:
+		return true
+	case EdgeNodeStatusOffline:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EdgeNodeHeartbeatRequestStatus.
+const (
+	EdgeNodeHeartbeatRequestStatusBootstrapping EdgeNodeHeartbeatRequestStatus = "bootstrapping"
+	EdgeNodeHeartbeatRequestStatusDegraded      EdgeNodeHeartbeatRequestStatus = "degraded"
+	EdgeNodeHeartbeatRequestStatusDrifted       EdgeNodeHeartbeatRequestStatus = "drifted"
+	EdgeNodeHeartbeatRequestStatusHealthy       EdgeNodeHeartbeatRequestStatus = "healthy"
+	EdgeNodeHeartbeatRequestStatusOffline       EdgeNodeHeartbeatRequestStatus = "offline"
+)
+
+// Valid indicates whether the value is a known member of the EdgeNodeHeartbeatRequestStatus enum.
+func (e EdgeNodeHeartbeatRequestStatus) Valid() bool {
+	switch e {
+	case EdgeNodeHeartbeatRequestStatusBootstrapping:
+		return true
+	case EdgeNodeHeartbeatRequestStatusDegraded:
+		return true
+	case EdgeNodeHeartbeatRequestStatusDrifted:
+		return true
+	case EdgeNodeHeartbeatRequestStatusHealthy:
+		return true
+	case EdgeNodeHeartbeatRequestStatusOffline:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EndpointUpdateState.
 const (
 	EndpointUpdateStateActive   EndpointUpdateState = "active"
@@ -254,6 +308,42 @@ func (e PoolUpdateState) Valid() bool {
 	}
 }
 
+// Defines values for RateLimitPolicyFailMode.
+const (
+	RateLimitPolicyFailModeClosed        RateLimitPolicyFailMode = "closed"
+	RateLimitPolicyFailModeLocalFallback RateLimitPolicyFailMode = "local_fallback"
+)
+
+// Valid indicates whether the value is a known member of the RateLimitPolicyFailMode enum.
+func (e RateLimitPolicyFailMode) Valid() bool {
+	switch e {
+	case RateLimitPolicyFailModeClosed:
+		return true
+	case RateLimitPolicyFailModeLocalFallback:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RateLimitPolicyUpsertFailMode.
+const (
+	RateLimitPolicyUpsertFailModeClosed        RateLimitPolicyUpsertFailMode = "closed"
+	RateLimitPolicyUpsertFailModeLocalFallback RateLimitPolicyUpsertFailMode = "local_fallback"
+)
+
+// Valid indicates whether the value is a known member of the RateLimitPolicyUpsertFailMode enum.
+func (e RateLimitPolicyUpsertFailMode) Valid() bool {
+	switch e {
+	case RateLimitPolicyUpsertFailModeClosed:
+		return true
+	case RateLimitPolicyUpsertFailModeLocalFallback:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RouteSpecMethods.
 const (
 	DELETE  RouteSpecMethods = "DELETE"
@@ -287,6 +377,51 @@ func (e RouteSpecMethods) Valid() bool {
 	}
 }
 
+// Defines values for TLSCertificateStatus.
+const (
+	TLSCertificateStatusActive  TLSCertificateStatus = "active"
+	TLSCertificateStatusExpired TLSCertificateStatus = "expired"
+	TLSCertificateStatusPending TLSCertificateStatus = "pending"
+	TLSCertificateStatusRevoked TLSCertificateStatus = "revoked"
+	TLSCertificateStatusRotated TLSCertificateStatus = "rotated"
+)
+
+// Valid indicates whether the value is a known member of the TLSCertificateStatus enum.
+func (e TLSCertificateStatus) Valid() bool {
+	switch e {
+	case TLSCertificateStatusActive:
+		return true
+	case TLSCertificateStatusExpired:
+		return true
+	case TLSCertificateStatusPending:
+		return true
+	case TLSCertificateStatusRevoked:
+		return true
+	case TLSCertificateStatusRotated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TLSCertificateCreateStatus.
+const (
+	TLSCertificateCreateStatusActive  TLSCertificateCreateStatus = "active"
+	TLSCertificateCreateStatusPending TLSCertificateCreateStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the TLSCertificateCreateStatus enum.
+func (e TLSCertificateCreateStatus) Valid() bool {
+	switch e {
+	case TLSCertificateCreateStatusActive:
+		return true
+	case TLSCertificateCreateStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for VerificationJobState.
 const (
 	VerificationJobStateFailed    VerificationJobState = "failed"
@@ -309,6 +444,40 @@ func (e VerificationJobState) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// APIKey defines model for APIKey.
+type APIKey struct {
+	CreatedAt time.Time  `json:"created_at"`
+	CreatedBy string     `json:"created_by"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+	Id        string     `json:"id"`
+	KeyPrefix string     `json:"key_prefix"`
+	Name      string     `json:"name"`
+	RevokedAt *time.Time `json:"revoked_at,omitempty"`
+	Scopes    []string   `json:"scopes"`
+	TenantId  string     `json:"tenant_id"`
+}
+
+// APIKeyCreateRequest defines model for APIKeyCreateRequest.
+type APIKeyCreateRequest struct {
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+	Name      string     `json:"name"`
+	Scopes    []string   `json:"scopes"`
+}
+
+// APIKeyCreateResponse defines model for APIKeyCreateResponse.
+type APIKeyCreateResponse struct {
+	CreatedAt time.Time  `json:"created_at"`
+	CreatedBy string     `json:"created_by"`
+	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+	Id        string     `json:"id"`
+	KeyPrefix string     `json:"key_prefix"`
+	Name      string     `json:"name"`
+	RevokedAt *time.Time `json:"revoked_at,omitempty"`
+	Scopes    []string   `json:"scopes"`
+	TenantId  string     `json:"tenant_id"`
+	Token     *string    `json:"token,omitempty"`
 }
 
 // AuditEvent defines model for AuditEvent.
@@ -341,6 +510,38 @@ type DomainClaimState string
 type DomainInput struct {
 	Hostname string `json:"hostname"`
 }
+
+// EdgeNode defines model for EdgeNode.
+type EdgeNode struct {
+	AppliedGeneration   int            `json:"applied_generation"`
+	DeploymentId        string         `json:"deployment_id"`
+	GenerationDrift     int            `json:"generation_drift"`
+	IsDrifted           bool           `json:"is_drifted"`
+	LastSeenAt          time.Time      `json:"last_seen_at"`
+	LkgActive           bool           `json:"lkg_active"`
+	NodeId              string         `json:"node_id"`
+	PublishedGeneration int            `json:"published_generation"`
+	Status              EdgeNodeStatus `json:"status"`
+	TenantScope         []string       `json:"tenant_scope"`
+	UpdatedAt           time.Time      `json:"updated_at"`
+}
+
+// EdgeNodeStatus defines model for EdgeNode.Status.
+type EdgeNodeStatus string
+
+// EdgeNodeHeartbeatRequest defines model for EdgeNodeHeartbeatRequest.
+type EdgeNodeHeartbeatRequest struct {
+	AppliedGeneration int                            `json:"applied_generation"`
+	DeploymentId      string                         `json:"deployment_id"`
+	LastSeenAt        time.Time                      `json:"last_seen_at"`
+	LkgActive         bool                           `json:"lkg_active"`
+	NodeId            string                         `json:"node_id"`
+	Status            EdgeNodeHeartbeatRequestStatus `json:"status"`
+	TenantScope       []string                       `json:"tenant_scope"`
+}
+
+// EdgeNodeHeartbeatRequestStatus defines model for EdgeNodeHeartbeatRequest.Status.
+type EdgeNodeHeartbeatRequestStatus string
 
 // EndpointUpdate defines model for EndpointUpdate.
 type EndpointUpdate struct {
@@ -539,6 +740,32 @@ type PublicationRollbackRequest struct {
 	TtlSeconds int `json:"ttl_seconds"`
 }
 
+// RateLimitPolicy defines model for RateLimitPolicy.
+type RateLimitPolicy struct {
+	Burst             int                     `json:"burst"`
+	CreatedAt         time.Time               `json:"created_at"`
+	FailMode          RateLimitPolicyFailMode `json:"fail_mode"`
+	Id                string                  `json:"id"`
+	PolicyId          string                  `json:"policy_id"`
+	RequestsPerMinute int                     `json:"requests_per_minute"`
+	TenantId          string                  `json:"tenant_id"`
+	UpdatedAt         time.Time               `json:"updated_at"`
+}
+
+// RateLimitPolicyFailMode defines model for RateLimitPolicy.FailMode.
+type RateLimitPolicyFailMode string
+
+// RateLimitPolicyUpsert defines model for RateLimitPolicyUpsert.
+type RateLimitPolicyUpsert struct {
+	Burst             int                           `json:"burst"`
+	FailMode          RateLimitPolicyUpsertFailMode `json:"fail_mode"`
+	PolicyId          string                        `json:"policy_id"`
+	RequestsPerMinute int                           `json:"requests_per_minute"`
+}
+
+// RateLimitPolicyUpsertFailMode defines model for RateLimitPolicyUpsert.FailMode.
+type RateLimitPolicyUpsertFailMode string
+
 // RevisionPreview defines model for RevisionPreview.
 type RevisionPreview struct {
 	Approvable bool               `json:"approvable"`
@@ -638,6 +865,85 @@ type SnapshotV1Tenant struct {
 	Routes      *[]SnapshotV1Route  `json:"routes"`
 }
 
+// TLSCertificate defines model for TLSCertificate.
+type TLSCertificate struct {
+	CreatedAt         time.Time            `json:"created_at"`
+	DomainId          string               `json:"domain_id"`
+	FingerprintSha256 string               `json:"fingerprint_sha256"`
+	Id                string               `json:"id"`
+	IsExpiringSoon    bool                 `json:"is_expiring_soon"`
+	Issuer            string               `json:"issuer"`
+	NotAfter          time.Time            `json:"not_after"`
+	NotBefore         time.Time            `json:"not_before"`
+	RotatedFromId     *string              `json:"rotated_from_id,omitempty"`
+	SecretRef         string               `json:"secret_ref"`
+	Status            TLSCertificateStatus `json:"status"`
+	SubjectAltNames   []string             `json:"subject_alt_names"`
+	TenantId          string               `json:"tenant_id"`
+	UpdatedAt         time.Time            `json:"updated_at"`
+}
+
+// TLSCertificateStatus defines model for TLSCertificate.Status.
+type TLSCertificateStatus string
+
+// TLSCertificateCreate defines model for TLSCertificateCreate.
+type TLSCertificateCreate struct {
+	DomainId          string                      `json:"domain_id"`
+	FingerprintSha256 string                      `json:"fingerprint_sha256"`
+	Issuer            string                      `json:"issuer"`
+	NotAfter          time.Time                   `json:"not_after"`
+	NotBefore         time.Time                   `json:"not_before"`
+	SecretRef         string                      `json:"secret_ref"`
+	Status            *TLSCertificateCreateStatus `json:"status,omitempty"`
+	SubjectAltNames   []string                    `json:"subject_alt_names"`
+}
+
+// TLSCertificateCreateStatus defines model for TLSCertificateCreate.Status.
+type TLSCertificateCreateStatus string
+
+// TLSCertificateRotate defines model for TLSCertificateRotate.
+type TLSCertificateRotate struct {
+	FingerprintSha256 string    `json:"fingerprint_sha256"`
+	Issuer            string    `json:"issuer"`
+	NotAfter          time.Time `json:"not_after"`
+	NotBefore         time.Time `json:"not_before"`
+	SecretRef         string    `json:"secret_ref"`
+	SubjectAltNames   *[]string `json:"subject_alt_names,omitempty"`
+}
+
+// UsageIngestRequest defines model for UsageIngestRequest.
+type UsageIngestRequest struct {
+	BytesIn      int       `json:"bytes_in"`
+	BytesOut     int       `json:"bytes_out"`
+	DedupeId     string    `json:"dedupe_id"`
+	RequestCount int       `json:"request_count"`
+	RouteId      *string   `json:"route_id,omitempty"`
+	Status2xx    int       `json:"status_2xx"`
+	Status4xx    int       `json:"status_4xx"`
+	Status5xx    int       `json:"status_5xx"`
+	TenantId     string    `json:"tenant_id"`
+	WindowStart  time.Time `json:"window_start"`
+}
+
+// UsageIngestResponse defines model for UsageIngestResponse.
+type UsageIngestResponse struct {
+	Accepted     bool   `json:"accepted"`
+	DedupeId     string `json:"dedupe_id"`
+	Deduplicated bool   `json:"deduplicated"`
+}
+
+// UsageSummary defines model for UsageSummary.
+type UsageSummary struct {
+	BytesIn      int    `json:"bytes_in"`
+	BytesOut     int    `json:"bytes_out"`
+	EntryCount   int    `json:"entry_count"`
+	RequestCount int    `json:"request_count"`
+	Status2xx    int    `json:"status_2xx"`
+	Status4xx    int    `json:"status_4xx"`
+	Status5xx    int    `json:"status_5xx"`
+	TenantId     string `json:"tenant_id"`
+}
+
 // VerificationJob defines model for VerificationJob.
 type VerificationJob struct {
 	Attempts  int                  `json:"attempts"`
@@ -707,10 +1013,50 @@ type Management6Params struct {
 	Origin     string `json:"Origin"`
 }
 
+// ListApiKeysParams defines parameters for ListApiKeys.
+type ListApiKeysParams struct {
+	After *string `form:"after,omitempty" json:"after,omitempty"`
+	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// CreateApiKeyParams defines parameters for CreateApiKey.
+type CreateApiKeyParams struct {
+	Origin         string `json:"Origin"`
+	XCSRFToken     string `json:"X-CSRF-Token"`
+	IdempotencyKey string `json:"Idempotency-Key"`
+}
+
+// RevokeApiKeyParams defines parameters for RevokeApiKey.
+type RevokeApiKeyParams struct {
+	Origin         string  `json:"Origin"`
+	XCSRFToken     string  `json:"X-CSRF-Token"`
+	IdempotencyKey *string `json:"Idempotency-Key,omitempty"`
+}
+
 // Management9Params defines parameters for Management9.
 type Management9Params struct {
 	After *string `form:"after,omitempty" json:"after,omitempty"`
 	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListCertificatesParams defines parameters for ListCertificates.
+type ListCertificatesParams struct {
+	After *string `form:"after,omitempty" json:"after,omitempty"`
+	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// CreateCertificateParams defines parameters for CreateCertificate.
+type CreateCertificateParams struct {
+	Origin         string `json:"Origin"`
+	XCSRFToken     string `json:"X-CSRF-Token"`
+	IdempotencyKey string `json:"Idempotency-Key"`
+}
+
+// RotateCertificateParams defines parameters for RotateCertificate.
+type RotateCertificateParams struct {
+	Origin         string  `json:"Origin"`
+	XCSRFToken     string  `json:"X-CSRF-Token"`
+	IdempotencyKey *string `json:"Idempotency-Key,omitempty"`
 }
 
 // Management10Params defines parameters for Management10.
@@ -737,6 +1083,12 @@ type Acceptance14Params struct {
 type Management29Params struct {
 	XCSRFToken string `json:"X-CSRF-Token"`
 	Origin     string `json:"Origin"`
+}
+
+// ListEdgeNodesParams defines parameters for ListEdgeNodes.
+type ListEdgeNodesParams struct {
+	After *string `form:"after,omitempty" json:"after,omitempty"`
+	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // Acceptance1Params defines parameters for Acceptance1.
@@ -859,6 +1211,19 @@ type RollbackConfigurationPublicationParams struct {
 	Origin         string `json:"Origin"`
 }
 
+// ListRateLimitPoliciesParams defines parameters for ListRateLimitPolicies.
+type ListRateLimitPoliciesParams struct {
+	After *string `form:"after,omitempty" json:"after,omitempty"`
+	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// UpsertRateLimitPolicyParams defines parameters for UpsertRateLimitPolicy.
+type UpsertRateLimitPolicyParams struct {
+	Origin         string  `json:"Origin"`
+	XCSRFToken     string  `json:"X-CSRF-Token"`
+	IdempotencyKey *string `json:"Idempotency-Key,omitempty"`
+}
+
 // Management24Params defines parameters for Management24.
 type Management24Params struct {
 	After *string `form:"after,omitempty" json:"after,omitempty"`
@@ -899,6 +1264,18 @@ type Acceptance15Params struct {
 	IfMatch    string `json:"If-Match"`
 }
 
+// GetProjectUsageSummaryParams defines parameters for GetProjectUsageSummary.
+type GetProjectUsageSummaryParams struct {
+	From *time.Time `form:"from,omitempty" json:"from,omitempty"`
+	To   *time.Time `form:"to,omitempty" json:"to,omitempty"`
+}
+
+// PostInternalNodeHeartbeatJSONRequestBody defines body for PostInternalNodeHeartbeat for application/json ContentType.
+type PostInternalNodeHeartbeatJSONRequestBody = EdgeNodeHeartbeatRequest
+
+// PostInternalUsageJSONRequestBody defines body for PostInternalUsage for application/json ContentType.
+type PostInternalUsageJSONRequestBody = UsageIngestRequest
+
 // Management4JSONRequestBody defines body for Management4 for application/json ContentType.
 type Management4JSONRequestBody = ManagementName
 
@@ -910,6 +1287,15 @@ type Management8JSONRequestBody = ManagementMember
 
 // Management6JSONRequestBody defines body for Management6 for application/json ContentType.
 type Management6JSONRequestBody = ManagementName
+
+// CreateApiKeyJSONRequestBody defines body for CreateApiKey for application/json ContentType.
+type CreateApiKeyJSONRequestBody = APIKeyCreateRequest
+
+// CreateCertificateJSONRequestBody defines body for CreateCertificate for application/json ContentType.
+type CreateCertificateJSONRequestBody = TLSCertificateCreate
+
+// RotateCertificateJSONRequestBody defines body for RotateCertificate for application/json ContentType.
+type RotateCertificateJSONRequestBody = TLSCertificateRotate
 
 // Management11JSONRequestBody defines body for Management11 for application/json ContentType.
 type Management11JSONRequestBody = DomainInput
@@ -943,6 +1329,9 @@ type ApproveConfigurationPublicationJSONRequestBody = PublicationRequest
 
 // RollbackConfigurationPublicationJSONRequestBody defines body for RollbackConfigurationPublication for application/json ContentType.
 type RollbackConfigurationPublicationJSONRequestBody = PublicationRollbackRequest
+
+// UpsertRateLimitPolicyJSONRequestBody defines body for UpsertRateLimitPolicy for application/json ContentType.
+type UpsertRateLimitPolicyJSONRequestBody = RateLimitPolicyUpsert
 
 // Management25JSONRequestBody defines body for Management25 for application/json ContentType.
 type Management25JSONRequestBody = RouteSpec
