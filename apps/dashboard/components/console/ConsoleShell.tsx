@@ -50,6 +50,21 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
   }, [pathname]);
 
   useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mediaQuery = window.matchMedia("(min-width: 901px)");
+    const handleBreakpoint = (event: MediaQueryListEvent) => {
+      if (event.matches) {
+        setMobileNavOpen(false);
+      }
+    };
+    if (mediaQuery.matches) {
+      setMobileNavOpen(false);
+    }
+    mediaQuery.addEventListener("change", handleBreakpoint);
+    return () => mediaQuery.removeEventListener("change", handleBreakpoint);
+  }, []);
+
+  useEffect(() => {
     if (!mobileNavOpen) return;
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
