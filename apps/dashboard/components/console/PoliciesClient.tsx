@@ -1,12 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 import type {
   ApiKeyItem,
   PolicyItem,
   RateLimitPolicy,
 } from "../../lib/control-api.mjs";
 import { useConsole } from "./ConsoleContext";
+import { CopyButton } from "./CopyButton";
 import { bffGet, bffPost, formatTimestamp } from "./console-client";
 
 export function PoliciesClient() {
@@ -15,6 +22,7 @@ export function PoliciesClient() {
   const [apiKeys, setApiKeys] = useState<ApiKeyItem[]>([]);
   const [rateLimits, setRateLimits] = useState<RateLimitPolicy[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [mintedToken, setMintedToken] = useState<string | null>(null);
   const [copiedNotice, setCopiedNotice] = useState(false);
   const [feedback, setFeedback] = useState<{
@@ -68,6 +76,48 @@ export function PoliciesClient() {
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  const filteredApiKeys = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return apiKeys;
+    return apiKeys.filter(
+      (k) =>
+        k.prefix.toLowerCase().includes(q) ||
+        (k.name ?? "").toLowerCase().includes(q) ||
+        k.scope.toLowerCase().includes(q) ||
+        k.id.toLowerCase().includes(q),
+    );
+  }, [apiKeys, searchQuery]);
+
+  const filteredRateLimits = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return rateLimits;
+    return rateLimits.filter(
+      (rl) =>
+        rl.name.toLowerCase().includes(q) ||
+        rl.fail_mode.toLowerCase().includes(q) ||
+        rl.id.toLowerCase().includes(q),
+    );
+  }, [rateLimits, searchQuery]);
+
+  const filteredPolicies = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return policies;
+    return policies.filter((pol) => {
+      const iss = (pol.spec?.jwt_issuer ?? pol.jwt_issuer ?? "").toLowerCase();
+      const aud = (
+        pol.spec?.jwt_audience ??
+        pol.jwt_audience ??
+        ""
+      ).toLowerCase();
+      return (
+        pol.id.toLowerCase().includes(q) ||
+        iss.includes(q) ||
+        aud.includes(q) ||
+        (pol.name ?? "").toLowerCase().includes(q)
+      );
+    });
+  }, [policies, searchQuery]);
 
   async function handleCreatePolicy(event: FormEvent) {
     event.preventDefault();
@@ -187,14 +237,24 @@ export function PoliciesClient() {
           <h1>Policies, API Keys &amp; Rate Limits</h1>
         </div>
         {configured && authenticated ? (
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => void loadData()}
-            disabled={isLoading}
-          >
-            {isLoading ? "Loading..." : "Reload"}
-          </button>
+          <div className="page-header-actions">
+            <input
+              type="search"
+              className="filter-input"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter keys, prefixes, issuers…"
+              aria-label="Filter policies, API keys, and rate limits"
+            />
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => void loadData()}
+              disabled={isLoading}
+            >
+              {isLoading ? "Loading..." : "Reload"}
+            </button>
+          </div>
         ) : null}
       </div>
 
@@ -244,6 +304,9 @@ export function PoliciesClient() {
           <section className="panel">
             <div className="panel-header">
               <h2>API Keys</h2>
+              <span className="status-badge badge-neutral">
+                {filteredApiKeys.length} / {apiKeys.length}
+              </span>
             </div>
 
             <form className="grid-form" onSubmit={handleCreateApiKey}>
@@ -285,8 +348,12 @@ export function PoliciesClient() {
               </div>
             </form>
 
-            {apiKeys.length === 0 ? (
-              <p className="empty-state">No API keys issued yet.</p>
+            {filteredApiKeys.length === 0 ? (
+              <p className="empty-state">
+                {apiKeys.length === 0
+                  ? "No API keys issued yet."
+                  : "No API keys match the current filter."}
+              </p>
             ) : (
               <div className="table-wrap">
                 <table className="data-table">
@@ -301,12 +368,21 @@ export function PoliciesClient() {
                     </tr>
                   </thead>
                   <tbody>
-                    {apiKeys.map((key) => {
+                    {filteredApiKeys.map((key) => {
                       const isRevoked =
                         Boolean(key.revoked_at) || key.status === "revoked";
                       return (
                         <tr key={key.id}>
-                          <td className="mono">{key.prefix}</td>
+                          <td className="mono">
+                            <span className="cell-with-copy">
+                              <span>{key.prefix}</span>
+                              <CopyButton
+                                value={key.prefix}
+                                label=""
+                                ariaLabel={`Copy key prefix ${key.prefix}`}
+                              />
+                            </span>
+                          </td>
                           <td>{key.name ?? "—"}</td>
                           <td className="mono">{key.scope}</td>
                           <td>
@@ -343,6 +419,9 @@ export function PoliciesClient() {
           <section className="panel">
             <div className="panel-header">
               <h2>Rate Limit Policies</h2>
+              <span className="status-badge badge-neutral">
+                {filteredRateLimits.length} / {rateLimits.length}
+              </span>
             </div>
 
             <form className="grid-form" onSubmit={handleCreateRateLimit}>
@@ -401,8 +480,12 @@ export function PoliciesClient() {
               </div>
             </form>
 
-            {rateLimits.length === 0 ? (
-              <p className="empty-state">No rate limits configured yet.</p>
+            {filteredRateLimits.length === 0 ? (
+              <p className="empty-state">
+                {rateLimits.length === 0
+                  ? "No rate limits configured yet."
+                  : "No rate limits match the current filter."}
+              </p>
             ) : (
               <div className="table-wrap">
                 <table className="data-table">
@@ -415,7 +498,7 @@ export function PoliciesClient() {
                     </tr>
                   </thead>
                   <tbody>
-                    {rateLimits.map((rl) => (
+                    {filteredRateLimits.map((rl) => (
                       <tr key={rl.id}>
                         <td>{rl.name}</td>
                         <td className="mono">{rl.rpm.toLocaleString()}</td>
@@ -442,6 +525,9 @@ export function PoliciesClient() {
           <section className="panel">
             <div className="panel-header">
               <h2>JWT Auth Policies</h2>
+              <span className="status-badge badge-neutral">
+                {filteredPolicies.length} / {policies.length}
+              </span>
             </div>
 
             <form className="grid-form" onSubmit={handleCreatePolicy}>
@@ -478,8 +564,12 @@ export function PoliciesClient() {
               </div>
             </form>
 
-            {policies.length === 0 ? (
-              <p className="empty-state">No auth policies defined yet.</p>
+            {filteredPolicies.length === 0 ? (
+              <p className="empty-state">
+                {policies.length === 0
+                  ? "No auth policies defined yet."
+                  : "No auth policies match the current filter."}
+              </p>
             ) : (
               <div className="table-wrap">
                 <table className="data-table">
@@ -493,7 +583,7 @@ export function PoliciesClient() {
                     </tr>
                   </thead>
                   <tbody>
-                    {policies.map((pol) => {
+                    {filteredPolicies.map((pol) => {
                       const reqAuth =
                         pol.spec?.auth_required ?? pol.auth_required ?? false;
                       const iss = pol.spec?.jwt_issuer ?? pol.jwt_issuer ?? "—";
@@ -501,7 +591,16 @@ export function PoliciesClient() {
                         pol.spec?.jwt_audience ?? pol.jwt_audience ?? "—";
                       return (
                         <tr key={pol.id}>
-                          <td className="mono">{pol.id.slice(0, 8)}</td>
+                          <td className="mono">
+                            <span className="cell-with-copy">
+                              <span>{pol.id.slice(0, 8)}</span>
+                              <CopyButton
+                                value={pol.id}
+                                label="UUID"
+                                ariaLabel={`Copy policy UUID ${pol.id}`}
+                              />
+                            </span>
+                          </td>
                           <td>{reqAuth ? "Yes" : "No"}</td>
                           <td className="mono">{iss}</td>
                           <td className="mono">{aud}</td>

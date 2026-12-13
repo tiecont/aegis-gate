@@ -3,6 +3,25 @@
 All notable changes to AegisGate are documented in this file.  
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] — 2026-12-13
+
+Enterprise Gateway Portal & Telemetry Console Release `v2.0.0`.
+
+### Added
+- **Enterprise Edge Gateway Portal (`apps/dashboard/app/page.tsx`):**
+  - Redesigned `/` into an Obsidian Dark gateway portal featuring a geometric shield mark, `v2.0.0` product badge, primary `Open Operator Console →` CTA, inline SVG architecture topology diagram, 4-card verified runtime capabilities grid (`75/75 Strict-Ingress HTTP/1.1`, `Ed25519 Signed Hot-Reload`, `Fail-Closed Auth & Rate Limits`, `SSRF-Hardened Upstream Dialer`), and a fail-closed Runtime Posture strip rendering immutable `foundation` invariants.
+- **Pure-SVG Telemetry & Fleet Visualizers (`apps/dashboard/components/console/TelemetryCharts.tsx`, `apps/dashboard/lib/telemetry.ts`):**
+  - Added pure-React inline `<svg>` charts with zero external charting dependencies: `TrafficTrendChart` (dual-series area/line + 4xx/5xx error bars with hover readout and honest empty-state grid), `FleetHealthRing` (radial donut gauge for Synced / Drifted / LKG edge nodes), `StatusBreakdownBar` (`2xx` / `4xx` / `5xx` proportional bar), and `RouteActivityBadge`.
+  - Extracted pure chart normalization and SVG geometry helpers into `apps/dashboard/lib/telemetry.ts` with unit tests in `apps/dashboard/tests/unit.test.mjs`.
+- **Obsidian Dark / Light Paper Theme & Console UX (`apps/dashboard/app/styles.css`, `apps/dashboard/components/console/`):**
+  - Implemented Obsidian Dark default theme (`#090B10` canvas, `#11151E` surface cards, `#14B8A6` teal accent) with `localStorage`-persisted Light Paper theme toggle (`[data-theme="light"]`) in `ConsoleShell`.
+  - Added responsive mobile navigation drawer in `ConsoleShell` for `390×844` viewports without horizontal overflow.
+  - Integrated telemetry charts into `OverviewClient` and `ObservabilityClient`, added client-side search/filter inputs and `CopyButton` controls (`CopyButton.tsx`) across console views, and added a visual **Signed Release Lineage Timeline** to `ReleasesClient`.
+
+### Changed
+- Extended `getConsoleOverview` (`apps/dashboard/lib/control-api.mjs` and `apps/dashboard/lib/control-api.d.mts`) to include normalized `routes` and `usage` payloads (supporting both `total_requests` and `request_count` / `status_2xx` / `status_4xx` / `status_5xx` telemetry counters).
+- Included `components` in `apps/dashboard/package.json` `fmt` and `fmt:check` scripts.
+
 ## [1.0.0] — 2026-12-12
 
 Production Release `v1.0.0` completing Milestones `C0`–`C4` across Modules 00–12.

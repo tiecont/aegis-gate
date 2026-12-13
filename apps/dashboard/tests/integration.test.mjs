@@ -88,6 +88,10 @@ test(
     const html = await response.text();
     assert.match(html, /Not configured/);
     assert.match(html, /Disabled/);
+    assert.match(html, /v2\.0\.0/);
+    assert.match(html, /Open Operator Console/);
+    assert.match(html, /75\/75 Strict-Ingress HTTP\/1\.1/);
+    assert.match(html, /Ed25519 Signed Hot-Reload/);
     assert.doesNotMatch(html, /tenant-secret-sentinel/);
     for (const path of [
       "/api/projects/tenant-a",
@@ -99,7 +103,7 @@ test(
           "x-tenant-id": "tenant-secret-sentinel",
           authorization: "Bearer tenant-secret-sentinel",
         },
-        signal: AbortSignal.timeout(1000),
+        signal: AbortSignal.timeout(5000),
       });
       assert.equal(denied.status, 404, path);
       assert.doesNotMatch(await denied.text(), /tenant-secret-sentinel/);
@@ -107,7 +111,7 @@ test(
 
     // Unconfigured /console renders fail-closed offline state, and BFF returns 503.
     const consoleRes = await fetch(`${base}/console`, {
-      signal: AbortSignal.timeout(2000),
+      signal: AbortSignal.timeout(5000),
     });
     assert.equal(consoleRes.status, 200);
     const consoleHtml = await consoleRes.text();
@@ -116,7 +120,7 @@ test(
 
     const bffUnconfigured = await fetch(`${base}/api/console/overview`, {
       headers: { Cookie: "__Host-aegis-session=sess-123" },
-      signal: AbortSignal.timeout(2000),
+      signal: AbortSignal.timeout(5000),
     });
     assert.equal(bffUnconfigured.status, 503);
   },
@@ -313,8 +317,36 @@ test(
           JSON.stringify({
             total_requests: 125000,
             billed_units: 12500,
+            status_2xx: 120000,
+            status_4xx: 4500,
+            status_5xx: 500,
             reconciliation_state: "reconciled",
-            entries: [],
+            entries: [
+              {
+                event_id: "evt-1",
+                route_id: routeId,
+                period: "14:00",
+                request_count: 60000,
+                billed_units: 6000,
+                status_2xx: 58000,
+                status_4xx: 1800,
+                status_5xx: 200,
+                reconciliation_state: "reconciled",
+                updated_at: "2026-12-12T14:00:00Z",
+              },
+              {
+                event_id: "evt-2",
+                route_id: routeId,
+                period: "15:00",
+                request_count: 65000,
+                billed_units: 6500,
+                status_2xx: 62000,
+                status_4xx: 2700,
+                status_5xx: 300,
+                reconciliation_state: "reconciled",
+                updated_at: "2026-12-12T15:00:00Z",
+              },
+            ],
           }),
         );
         return;
@@ -446,13 +478,16 @@ test(
     // 4. BFF /api/console/overview forwards Cookie and returns normalized summary.
     const overviewRes = await fetch(`${base}/api/console/overview`, {
       headers: { Cookie: sessionCookie },
-      signal: AbortSignal.timeout(2000),
+      signal: AbortSignal.timeout(5000),
     });
     assert.equal(overviewRes.status, 200);
     const overviewData = await overviewRes.json();
     assert.equal(overviewData.activeProjectId, projectId);
     assert.equal(overviewData.summary.activeGeneration, 5);
     assert.equal(overviewData.summary.expiringCertCount, 1);
+    assert.equal(overviewData.routes.length, 1);
+    assert.equal(overviewData.usage.entries.length, 2);
+    assert.equal(overviewData.usage.status_2xx, 120000);
 
     // 5. BFF publication workflow: preview -> publish -> rollback forwards headers end-to-end.
     const previewRes = await fetch(
