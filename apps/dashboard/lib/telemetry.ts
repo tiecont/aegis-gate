@@ -220,7 +220,7 @@ export function buildTrafficSvgGeometry(
 ): TrafficSvgGeometry {
   const plotLeft = 48;
   const plotTop = 18;
-  const plotRight = 16;
+  const plotRight = 36;
   const plotBottom = 30;
   const plotWidth = Math.max(120, width - plotLeft - plotRight);
   const plotHeight = Math.max(80, height - plotTop - plotBottom);
@@ -338,7 +338,10 @@ export function buildFleetHealthMetrics(
   const lkg = Math.min(total, rawLkg);
   const drifted = Math.min(total, rawDrifted);
   const lkgSegCount = lkg;
-  const driftedSegCount = Math.min(total - lkgSegCount, drifted);
+  const driftedSegCount = Math.max(
+    0,
+    Math.min(total - lkgSegCount, drifted - lkgSegCount),
+  );
   const syncedSegCount = Math.max(0, total - lkgSegCount - driftedSegCount);
 
   const synced = Math.max(0, total - Math.max(drifted, lkg));

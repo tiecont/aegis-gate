@@ -329,7 +329,9 @@ export function ReleasesClient() {
                         ) : null}
                         <span
                           className={`status-badge ${
-                            node.outcome === "allowed"
+                            node.outcome === "allowed" ||
+                            node.outcome === "succeeded" ||
+                            node.outcome === "ok"
                               ? "badge-ok"
                               : "badge-danger"
                           }`}
@@ -436,7 +438,9 @@ export function ReleasesClient() {
                         <td>
                           <span
                             className={`status-badge ${
-                              event.outcome === "allowed"
+                              event.outcome === "allowed" ||
+                              event.outcome === "succeeded" ||
+                              event.outcome === "ok"
                                 ? "badge-ok"
                                 : "badge-danger"
                             }`}

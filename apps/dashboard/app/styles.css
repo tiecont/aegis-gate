@@ -727,6 +727,12 @@ body {
   gap: 14px;
 }
 
+@media (min-width: 1200px) {
+  .kpi-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
 .kpi-card {
   display: flex;
   flex-direction: column;
@@ -1471,6 +1477,10 @@ select:focus {
   letter-spacing: 0.06em;
   color: var(--text-muted);
   font-weight: 600;
+}
+
+.data-table td.mono {
+  white-space: nowrap;
 }
 
 .action-cell {
