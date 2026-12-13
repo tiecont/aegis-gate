@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 import type {
   DomainClaim,
   OriginPool,
@@ -8,6 +14,8 @@ import type {
   RouteItem,
 } from "../../lib/control-api.mjs";
 import { useConsole } from "./ConsoleContext";
+import { CopyButton } from "./CopyButton";
+import { RouteActivityBadge } from "./TelemetryCharts";
 import { bffGet, bffPost } from "./console-client";
 
 export function RoutesClient() {
@@ -17,6 +25,7 @@ export function RoutesClient() {
   const [domains, setDomains] = useState<DomainClaim[]>([]);
   const [policies, setPolicies] = useState<PolicyItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [feedback, setFeedback] = useState<{
     tone: "ok" | "error";
     text: string;
@@ -93,6 +102,36 @@ export function RoutesClient() {
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  const filteredPools = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return pools;
+    return pools.filter(
+      (pool) =>
+        pool.name.toLowerCase().includes(q) ||
+        pool.id.toLowerCase().includes(q) ||
+        pool.state.toLowerCase().includes(q) ||
+        (pool.endpoints ?? []).some((ep) => ep.url.toLowerCase().includes(q)),
+    );
+  }, [pools, searchQuery]);
+
+  const filteredRoutes = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return routes;
+    return routes.filter((route) => {
+      const path = (route.spec?.path ?? route.path ?? "/").toLowerCase();
+      const methods = (route.spec?.methods ?? route.methods ?? [])
+        .join(",")
+        .toLowerCase();
+      const state = (route.state ?? "draft").toLowerCase();
+      return (
+        path.includes(q) ||
+        methods.includes(q) ||
+        state.includes(q) ||
+        route.id.toLowerCase().includes(q)
+      );
+    });
+  }, [routes, searchQuery]);
 
   async function handleCreatePool(event: FormEvent) {
     event.preventDefault();
@@ -224,14 +263,24 @@ export function RoutesClient() {
           <h1>Origin Pools, Endpoints &amp; Routes</h1>
         </div>
         {configured && authenticated ? (
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => void loadData()}
-            disabled={isLoading}
-          >
-            {isLoading ? "Loading..." : "Reload"}
-          </button>
+          <div className="page-header-actions">
+            <input
+              type="search"
+              className="filter-input"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter pools, routes, methods…"
+              aria-label="Filter origin pools and routes"
+            />
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => void loadData()}
+              disabled={isLoading}
+            >
+              {isLoading ? "Loading..." : "Reload"}
+            </button>
+          </div>
         ) : null}
       </div>
 
@@ -251,6 +300,9 @@ export function RoutesClient() {
           <section className="panel">
             <div className="panel-header">
               <h2>Origin Pools &amp; Verified HTTPS Endpoints</h2>
+              <span className="status-badge badge-neutral">
+                {filteredPools.length} / {pools.length}
+              </span>
             </div>
 
             <div className="split-forms">
@@ -302,8 +354,12 @@ export function RoutesClient() {
               </form>
             </div>
 
-            {pools.length === 0 ? (
-              <p className="empty-state">No origin pools configured yet.</p>
+            {filteredPools.length === 0 ? (
+              <p className="empty-state">
+                {pools.length === 0
+                  ? "No origin pools configured yet."
+                  : "No origin pools match the current filter."}
+              </p>
             ) : (
               <div className="table-wrap">
                 <table className="data-table">
@@ -318,10 +374,19 @@ export function RoutesClient() {
                     </tr>
                   </thead>
                   <tbody>
-                    {pools.map((pool) => (
+                    {filteredPools.map((pool) => (
                       <tr key={pool.id}>
                         <td>{pool.name}</td>
-                        <td className="mono">{pool.id}</td>
+                        <td className="mono">
+                          <span className="cell-with-copy">
+                            <span>{pool.id.slice(0, 12)}…</span>
+                            <CopyButton
+                              value={pool.id}
+                              label="UUID"
+                              ariaLabel={`Copy pool UUID ${pool.id}`}
+                            />
+                          </span>
+                        </td>
                         <td>
                           <span
                             className={`status-badge ${
@@ -359,6 +424,9 @@ export function RoutesClient() {
           <section className="panel">
             <div className="panel-header">
               <h2>Ingress Routes</h2>
+              <span className="status-badge badge-neutral">
+                {filteredRoutes.length} / {routes.length}
+              </span>
             </div>
 
             <form className="grid-form" onSubmit={handleCreateRoute}>
@@ -434,8 +502,12 @@ export function RoutesClient() {
               </div>
             </form>
 
-            {routes.length === 0 ? (
-              <p className="empty-state">No routes configured yet.</p>
+            {filteredRoutes.length === 0 ? (
+              <p className="empty-state">
+                {routes.length === 0
+                  ? "No routes configured yet."
+                  : "No routes match the current filter."}
+              </p>
             ) : (
               <div className="table-wrap">
                 <table className="data-table">
@@ -450,22 +522,43 @@ export function RoutesClient() {
                     </tr>
                   </thead>
                   <tbody>
-                    {routes.map((route) => {
+                    {filteredRoutes.map((route) => {
                       const path = route.spec?.path ?? route.path ?? "/";
                       const methods =
                         route.spec?.methods ?? route.methods ?? [];
                       return (
                         <tr key={route.id}>
-                          <td className="mono">{path}</td>
+                          <td className="mono">
+                            <span className="cell-with-copy">
+                              <RouteActivityBadge state={route.state} />
+                              <span>{path}</span>
+                              <CopyButton
+                                value={path}
+                                label=""
+                                ariaLabel={`Copy route path ${path}`}
+                              />
+                            </span>
+                          </td>
                           <td className="mono">{methods.join(", ")}</td>
-                          <td className="mono">{route.id.slice(0, 8)}</td>
+                          <td className="mono">
+                            <span className="cell-with-copy">
+                              <span>{route.id.slice(0, 8)}</span>
+                              <CopyButton
+                                value={route.id}
+                                label="UUID"
+                                ariaLabel={`Copy route UUID ${route.id}`}
+                              />
+                            </span>
+                          </td>
                           <td>
                             <span
                               className={`status-badge ${
                                 route.state === "approved" ||
                                 route.state === "active"
                                   ? "badge-ok"
-                                  : "badge-warn"
+                                  : route.state === "retired"
+                                    ? "badge-danger"
+                                    : "badge-warn"
                               }`}
                             >
                               {route.state ?? "draft"}

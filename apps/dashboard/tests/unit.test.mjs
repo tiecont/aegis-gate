@@ -10,6 +10,14 @@ import {
   redactErrorText,
   validateControlApiUrl,
 } from "../lib/control-api.mjs";
+import {
+  buildFleetHealthMetrics,
+  buildReleaseLineage,
+  buildStatusBreakdown,
+  buildTrafficSeries,
+  buildTrafficSvgGeometry,
+  formatCompactNumber,
+} from "../lib/telemetry.ts";
 
 test("unconfigured dashboard never advertises live tenant services", () => {
   assert.equal(foundation.management, "Not configured");
@@ -147,4 +155,143 @@ test("error redaction strips bearer tokens, cookies, CSRF headers, and private k
   );
   assert.doesNotMatch(err.message, /tenant-secret-sentinel/);
   assert.equal(err.code, "control_api_error");
+});
+
+test("telemetry traffic series normalizes chronological buckets and keeps empty usage honest", () => {
+  const empty = buildTrafficSeries(null);
+  assert.equal(empty.hasData, false);
+  assert.deepEqual(empty.points, []);
+  const emptyGeom = buildTrafficSvgGeometry(empty);
+  assert.equal(emptyGeom.linePath, "");
+  assert.equal(emptyGeom.areaPath, "");
+  assert.equal(emptyGeom.yTicks.length, 3);
+
+  const single = buildTrafficSeries({
+    total_requests: 120,
+    billed_units: 12,
+    reconciliation_state: "reconciled",
+    entries: [
+      {
+        period: "10:00",
+        request_count: 120,
+        billed_units: 12,
+        status_4xx: 3,
+        status_5xx: 1,
+        reconciliation_state: "reconciled",
+      },
+    ],
+  });
+  assert.equal(single.hasData, true);
+  assert.equal(single.points.length, 1);
+  assert.equal(single.points[0].errors, 4);
+  const singleGeom = buildTrafficSvgGeometry(single);
+  assert.match(singleGeom.linePath, /^M /);
+  assert.doesNotMatch(singleGeom.linePath, /NaN/);
+
+  const multi = buildTrafficSeries({
+    total_requests: 500,
+    billed_units: 50,
+    reconciliation_state: "reconciled",
+    entries: [
+      {
+        window_start: "2026-12-13T10:15:00Z",
+        request_count: 300,
+        billed_units: 30,
+        status_4xx: 10,
+        status_5xx: 5,
+        reconciliation_state: "reconciled",
+      },
+      {
+        window_start: "2026-12-13T10:00:00Z",
+        request_count: 200,
+        billed_units: 20,
+        status_4xx: 2,
+        status_5xx: 0,
+        reconciliation_state: "reconciled",
+      },
+    ],
+  });
+  assert.equal(multi.points[0].label, "10:00");
+  assert.equal(multi.points[1].label, "10:15");
+  assert.equal(multi.maxRequests, 300);
+  assert.equal(multi.totalErrors, 17);
+  const multiGeom = buildTrafficSvgGeometry(multi);
+  assert.equal(multiGeom.points.length, 2);
+  assert.ok(multiGeom.points[0].x < multiGeom.points[1].x);
+});
+
+test("fleet health ring metrics clamp bounds and compute valid dash segments", () => {
+  const zero = buildFleetHealthMetrics(0, 0, 0);
+  assert.equal(zero.statusLabel, "No Nodes");
+  assert.deepEqual(zero.segments, []);
+
+  const healthy = buildFleetHealthMetrics(4, 0, 0);
+  assert.equal(healthy.statusLabel, "All Synced");
+  assert.equal(healthy.healthyRatio, 1);
+  assert.equal(healthy.segments.length, 1);
+  assert.equal(healthy.segments[0].key, "synced");
+
+  const mixed = buildFleetHealthMetrics(10, 2, 1);
+  assert.equal(mixed.statusLabel, "LKG Fallback");
+  assert.equal(mixed.synced, 8);
+  assert.equal(mixed.segments.length, 3);
+  const segCountSum = mixed.segments.reduce((acc, s) => acc + s.count, 0);
+  assert.equal(segCountSum, 10);
+
+  const clamped = buildFleetHealthMetrics(2, 5, 3);
+  const clampedSum = clamped.segments.reduce((acc, s) => acc + s.count, 0);
+  assert.equal(clampedSum, 2);
+});
+
+test("status breakdown, release lineage, and compact numbers format cleanly", () => {
+  const noBreakdown = buildStatusBreakdown({
+    total_requests: 125000,
+    billed_units: 12500,
+    reconciliation_state: "reconciled",
+    entries: [],
+  });
+  assert.equal(noBreakdown.hasBreakdown, false);
+  assert.equal(noBreakdown.total, 125000);
+
+  const withBreakdown = buildStatusBreakdown({
+    total_requests: 1000,
+    billed_units: 100,
+    status_2xx: 950,
+    status_4xx: 40,
+    status_5xx: 10,
+    reconciliation_state: "reconciled",
+  });
+  assert.equal(withBreakdown.hasBreakdown, true);
+  assert.equal(withBreakdown.pct2xx, 95);
+  assert.equal(withBreakdown.pct4xx, 4);
+  assert.equal(withBreakdown.pct5xx, 1);
+
+  const lineage = buildReleaseLineage(
+    [
+      {
+        sequence: 1,
+        action: "publication.publish",
+        outcome: "allowed",
+        resource_id: "gen-4",
+        at: "2026-12-13T01:00:00Z",
+      },
+      {
+        sequence: 2,
+        action: "publication.rollback",
+        outcome: "allowed",
+        resource_id: "gen-5",
+        at: "2026-12-13T02:00:00Z",
+      },
+    ],
+    5,
+    "a".repeat(64),
+  );
+  assert.equal(lineage.length, 2);
+  assert.equal(lineage[0].isLatest, true);
+  assert.equal(lineage[0].isRollback, true);
+  assert.equal(lineage[0].generation, 5);
+
+  assert.equal(formatCompactNumber(950), "950");
+  assert.equal(formatCompactNumber(12500), "12.5K");
+  assert.equal(formatCompactNumber(2400000), "2.4M");
 });

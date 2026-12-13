@@ -942,7 +942,9 @@ export async function getConsoleOverview(auth, requestedProjectId) {
       totalRequests:
         usage && typeof usage.total_requests === "number"
           ? usage.total_requests
-          : 0,
+          : usage && typeof usage.request_count === "number"
+            ? usage.request_count
+            : 0,
       billedUnits:
         usage && typeof usage.billed_units === "number"
           ? usage.billed_units
@@ -955,5 +957,7 @@ export async function getConsoleOverview(auth, requestedProjectId) {
     nodes,
     certificates,
     domains,
+    routes,
+    usage,
   };
 }

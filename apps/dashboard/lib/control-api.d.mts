@@ -168,15 +168,30 @@ export interface UsageLedgerEntry {
   event_id?: string;
   route_id?: string;
   period?: string;
+  window_start?: string;
   request_count: number;
   billed_units: number;
+  status_2xx?: number;
+  status_4xx?: number;
+  status_5xx?: number;
+  error_count?: number;
+  bytes_in?: number;
+  bytes_out?: number;
   reconciliation_state: string;
   updated_at?: string;
 }
 
 export interface UsageSummary {
+  tenant_id?: string;
   total_requests: number;
+  request_count?: number;
   billed_units: number;
+  bytes_in?: number;
+  bytes_out?: number;
+  status_2xx?: number;
+  status_4xx?: number;
+  status_5xx?: number;
+  entry_count?: number;
   reconciliation_state: string;
   entries?: UsageLedgerEntry[];
 }
@@ -225,6 +240,8 @@ export interface OverviewResponse {
   nodes: EdgeNodeHeartbeat[];
   certificates: TlsCertificate[];
   domains: DomainClaim[];
+  routes?: RouteItem[];
+  usage?: UsageSummary | null;
 }
 
 export declare class ControlApiError extends Error {

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useConsole } from "./ConsoleContext";
 
 const NAV_ITEMS = [
@@ -14,8 +14,13 @@ const NAV_ITEMS = [
   { href: "/console/observability", label: "Edge & Usage", code: "06" },
 ];
 
+const THEME_STORAGE_KEY = "aegis-console-theme";
+
 export function ConsoleShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
   const {
     configured,
     authenticated,
@@ -27,6 +32,45 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     refreshOverview,
   } = useConsole();
 
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+      const nextTheme = saved === "light" ? "light" : "dark";
+      document.documentElement.dataset.theme = nextTheme;
+      if (nextTheme === "light") {
+        setTheme("light");
+      }
+    } catch {
+      document.documentElement.dataset.theme = "dark";
+    }
+  }, []);
+
+  useEffect(() => {
+    setMobileNavOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!mobileNavOpen) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setMobileNavOpen(false);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [mobileNavOpen]);
+
+  function toggleTheme() {
+    const nextTheme = theme === "dark" ? "light" : "dark";
+    setTheme(nextTheme);
+    document.documentElement.dataset.theme = nextTheme;
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, nextTheme);
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+  }
+
   const statusBadge = !configured
     ? { label: "Not configured", tone: "badge-warn" }
     : !authenticated
@@ -37,15 +81,54 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="console-frame">
-      <aside className="console-sidebar" aria-label="Console navigation">
-        <div className="console-brand">
-          <span className="mark" aria-hidden="true">
-            A
-          </span>
-          <div>
-            <strong>AegisGate</strong>
-            <span className="console-subtitle">Operator Console</span>
+      {mobileNavOpen ? (
+        <div
+          className="console-drawer-backdrop"
+          aria-hidden="true"
+          onClick={() => setMobileNavOpen(false)}
+        />
+      ) : null}
+
+      <aside
+        id="console-sidebar-nav"
+        className={
+          mobileNavOpen ? "console-sidebar is-drawer-open" : "console-sidebar"
+        }
+        aria-label="Console navigation"
+      >
+        <div className="console-brand-row">
+          <div className="console-brand">
+            <span className="shield-mark shield-mark-sm" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M12 2.5L4 5.8V11.6C4 16.7 7.4 21.3 12 22.8C16.6 21.3 20 16.7 20 11.6V5.8L12 2.5Z"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M9 12.2L11.1 14.3L15.4 9.8"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </span>
+            <div>
+              <strong>AegisGate</strong>
+              <span className="console-subtitle">Control Plane · v2.0</span>
+            </div>
           </div>
+
+          <button
+            type="button"
+            className="mobile-drawer-close"
+            onClick={() => setMobileNavOpen(false)}
+            aria-label="Close navigation menu"
+          >
+            ✕
+          </button>
         </div>
 
         <nav className="console-nav">
@@ -61,6 +144,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
                 className={
                   isActive ? "console-nav-link is-active" : "console-nav-link"
                 }
+                onClick={() => setMobileNavOpen(false)}
               >
                 <span className="nav-code">{item.code}</span>
                 <span>{item.label}</span>
@@ -70,9 +154,13 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
         </nav>
 
         <div className="console-sidebar-footer">
-          <Link href="/" className="console-nav-link">
+          <Link
+            href="/"
+            className="console-nav-link"
+            onClick={() => setMobileNavOpen(false)}
+          >
             <span className="nav-code">00</span>
-            <span>Workspace Status</span>
+            <span>Gateway Portal</span>
           </Link>
         </div>
       </aside>
@@ -80,6 +168,31 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
       <div className="console-workspace">
         <header className="console-topbar">
           <div className="topbar-left">
+            <button
+              type="button"
+              className="mobile-menu-btn"
+              onClick={() => setMobileNavOpen((prev) => !prev)}
+              aria-expanded={mobileNavOpen}
+              aria-controls="console-sidebar-nav"
+              aria-label="Toggle navigation drawer"
+            >
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M2 4H14M2 8H14M2 12H14"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                />
+              </svg>
+              <span>Menu</span>
+            </button>
+
             <span className={`status-badge ${statusBadge.tone}`}>
               {statusBadge.label}
             </span>
@@ -111,6 +224,18 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
                 </select>
               </label>
             ) : null}
+
+            <button
+              type="button"
+              className="btn btn-secondary theme-toggle-btn"
+              onClick={toggleTheme}
+              aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}
+              title={`Theme: ${theme === "dark" ? "Obsidian Dark" : "Light Paper"}`}
+            >
+              <span aria-hidden="true">{theme === "dark" ? "☀" : "☾"}</span>
+              <span>{theme === "dark" ? "Paper" : "Obsidian"}</span>
+            </button>
+
             {configured && authenticated ? (
               <button
                 type="button"

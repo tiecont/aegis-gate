@@ -1,17 +1,30 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 import type {
   AuditEvent,
   PublicationPreview,
   PublicationResult,
 } from "../../lib/control-api.mjs";
+import { buildReleaseLineage } from "../../lib/telemetry";
 import { useConsole } from "./ConsoleContext";
+import { CopyButton } from "./CopyButton";
 import { bffGet, bffPost, formatTimestamp } from "./console-client";
 
 export function ReleasesClient() {
-  const { configured, authenticated, activeProjectId, refreshOverview } =
-    useConsole();
+  const {
+    configured,
+    authenticated,
+    activeProjectId,
+    overview,
+    refreshOverview,
+  } = useConsole();
   const [preview, setPreview] = useState<PublicationPreview | null>(null);
   const [lastRelease, setLastRelease] = useState<PublicationResult | null>(
     null,
@@ -19,6 +32,7 @@ export function ReleasesClient() {
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
   const [ttlSeconds, setTtlSeconds] = useState("900");
   const [rollbackGen, setRollbackGen] = useState("1");
+  const [auditQuery, setAuditQuery] = useState("");
   const [isWorking, setIsWorking] = useState(false);
   const [feedback, setFeedback] = useState<{
     tone: "ok" | "error";
@@ -40,6 +54,34 @@ export function ReleasesClient() {
   useEffect(() => {
     void loadAudit();
   }, [loadAudit]);
+
+  const lineageNodes = useMemo(
+    () =>
+      buildReleaseLineage(
+        auditEvents,
+        lastRelease?.generation ?? overview?.summary.activeGeneration ?? 0,
+        lastRelease?.payload_digest ?? overview?.summary.activeDigest ?? null,
+      ),
+    [
+      auditEvents,
+      lastRelease?.generation,
+      lastRelease?.payload_digest,
+      overview?.summary.activeDigest,
+      overview?.summary.activeGeneration,
+    ],
+  );
+
+  const filteredAudit = useMemo(() => {
+    const q = auditQuery.trim().toLowerCase();
+    if (!q) return auditEvents;
+    return auditEvents.filter(
+      (ev) =>
+        ev.action.toLowerCase().includes(q) ||
+        ev.outcome.toLowerCase().includes(q) ||
+        (ev.resource_id ?? "").toLowerCase().includes(q) ||
+        String(ev.sequence).includes(q),
+    );
+  }, [auditEvents, auditQuery]);
 
   async function handlePreview() {
     if (!activeProjectId) return;
@@ -177,7 +219,15 @@ export function ReleasesClient() {
               <div className="digest-box">
                 <div className="digest-meta">
                   <span className="kpi-label">Canonical SHA-256 Digest</span>
-                  <code className="mono">{preview.digest}</code>
+                  <div className="cell-with-copy">
+                    <code className="mono">{preview.digest}</code>
+                    <CopyButton
+                      value={preview.digest}
+                      label="Copy Digest"
+                      compact={false}
+                      ariaLabel="Copy canonical preview SHA-256 digest"
+                    />
+                  </div>
                 </div>
                 <form className="inline-form" onSubmit={handlePublish}>
                   <label>
@@ -209,22 +259,109 @@ export function ReleasesClient() {
 
             {lastRelease ? (
               <div className="release-summary">
-                <span>
+                <span className="cell-with-copy">
                   Deployment:{" "}
                   <code className="mono">{lastRelease.deployment_id}</code>
+                  <CopyButton value={lastRelease.deployment_id} label="" />
                 </span>
                 <span>
                   Generation:{" "}
                   <code className="mono">gen-{lastRelease.generation}</code>
                 </span>
-                <span>
+                <span className="cell-with-copy">
                   Digest:{" "}
                   <code className="mono">
                     {lastRelease.payload_digest.slice(0, 16)}…
                   </code>
+                  <CopyButton value={lastRelease.payload_digest} label="Hash" />
                 </span>
               </div>
             ) : null}
+          </section>
+
+          <section
+            className="panel"
+            aria-label="Signed release lineage timeline"
+          >
+            <div className="panel-header">
+              <h2>Signed Release Lineage Timeline</h2>
+              <span className="status-badge badge-ok">
+                Ed25519 · RFC 8785 JCS
+              </span>
+            </div>
+
+            {lineageNodes.length === 0 ? (
+              <p className="empty-state">
+                No signed configuration generations published yet for this
+                project.
+              </p>
+            ) : (
+              <ol className="release-timeline">
+                {lineageNodes.map((node) => (
+                  <li
+                    key={node.key}
+                    className={
+                      node.isLatest
+                        ? "timeline-item is-active-gen"
+                        : "timeline-item"
+                    }
+                  >
+                    <div className="timeline-marker" aria-hidden="true" />
+                    <div className="timeline-content">
+                      <div className="timeline-top">
+                        <strong className="mono">
+                          {node.generation !== null
+                            ? `gen-${node.generation}`
+                            : `seq-#${node.sequence}`}
+                        </strong>
+                        <span className="mono timeline-action">
+                          {node.action}
+                        </span>
+                        {node.isLatest ? (
+                          <span className="status-badge badge-ok">
+                            Active / Promoted
+                          </span>
+                        ) : null}
+                        {node.isRollback ? (
+                          <span className="status-badge badge-warn">
+                            Rollback
+                          </span>
+                        ) : null}
+                        <span
+                          className={`status-badge ${
+                            node.outcome === "allowed"
+                              ? "badge-ok"
+                              : "badge-danger"
+                          }`}
+                        >
+                          {node.outcome}
+                        </span>
+                      </div>
+                      <div className="timeline-meta">
+                        {node.digest ? (
+                          <span className="cell-with-copy mono">
+                            <span>
+                              Digest: {node.digest.slice(0, 20)}
+                              {node.digest.length > 20 ? "…" : ""}
+                            </span>
+                            <CopyButton
+                              value={node.digest}
+                              label="Digest"
+                              ariaLabel={`Copy release digest ${node.digest}`}
+                            />
+                          </span>
+                        ) : null}
+                        {node.at ? (
+                          <span className="mono">
+                            {formatTimestamp(node.at)}
+                          </span>
+                        ) : null}
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            )}
           </section>
 
           <section className="panel">
@@ -255,16 +392,30 @@ export function ReleasesClient() {
           <section className="panel">
             <div className="panel-header">
               <h2>Immutable Audit Trail</h2>
-              <button
-                type="button"
-                className="btn btn-secondary"
-                onClick={() => void loadAudit()}
-              >
-                Refresh Audit
-              </button>
+              <div className="page-header-actions">
+                <input
+                  type="search"
+                  className="filter-input"
+                  value={auditQuery}
+                  onChange={(e) => setAuditQuery(e.target.value)}
+                  placeholder="Filter action, outcome, resource…"
+                  aria-label="Filter immutable audit events"
+                />
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => void loadAudit()}
+                >
+                  Refresh Audit
+                </button>
+              </div>
             </div>
-            {auditEvents.length === 0 ? (
-              <p className="empty-state">No audit events recorded yet.</p>
+            {filteredAudit.length === 0 ? (
+              <p className="empty-state">
+                {auditEvents.length === 0
+                  ? "No audit events recorded yet."
+                  : "No audit events match the current filter."}
+              </p>
             ) : (
               <div className="table-wrap">
                 <table className="data-table">
@@ -278,7 +429,7 @@ export function ReleasesClient() {
                     </tr>
                   </thead>
                   <tbody>
-                    {auditEvents.map((event) => (
+                    {filteredAudit.map((event) => (
                       <tr key={event.sequence}>
                         <td className="mono">#{event.sequence}</td>
                         <td className="mono">{event.action}</td>
@@ -293,7 +444,16 @@ export function ReleasesClient() {
                             {event.outcome}
                           </span>
                         </td>
-                        <td className="mono">{event.resource_id ?? "—"}</td>
+                        <td className="mono">
+                          {event.resource_id ? (
+                            <span className="cell-with-copy">
+                              <span>{event.resource_id}</span>
+                              <CopyButton value={event.resource_id} label="" />
+                            </span>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
                         <td className="mono">{formatTimestamp(event.at)}</td>
                       </tr>
                     ))}

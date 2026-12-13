@@ -1,8 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from "react";
 import type { DomainClaim, TlsCertificate } from "../../lib/control-api.mjs";
 import { useConsole } from "./ConsoleContext";
+import { CopyButton } from "./CopyButton";
 import {
   bffGet,
   bffPost,
@@ -18,6 +25,7 @@ export function DomainsClient() {
   const [domains, setDomains] = useState<DomainClaim[]>([]);
   const [certificates, setCertificates] = useState<TlsCertificate[]>([]);
   const [isLoading, setIsLoading] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [feedback, setFeedback] = useState<{
     tone: "ok" | "error";
     text: string;
@@ -60,6 +68,29 @@ export function DomainsClient() {
   useEffect(() => {
     void loadData();
   }, [loadData]);
+
+  const filteredDomains = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return domains;
+    return domains.filter(
+      (d) =>
+        d.hostname.toLowerCase().includes(q) ||
+        d.state.toLowerCase().includes(q) ||
+        d.id.toLowerCase().includes(q),
+    );
+  }, [domains, searchQuery]);
+
+  const filteredCertificates = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return certificates;
+    return certificates.filter(
+      (c) =>
+        c.hostname.toLowerCase().includes(q) ||
+        c.secret_ref.toLowerCase().includes(q) ||
+        c.status.toLowerCase().includes(q) ||
+        c.id.toLowerCase().includes(q),
+    );
+  }, [certificates, searchQuery]);
 
   async function handleCreateDomain(event: FormEvent) {
     event.preventDefault();
@@ -146,14 +177,24 @@ export function DomainsClient() {
           <h1>Domains &amp; Certificates</h1>
         </div>
         {configured && authenticated ? (
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => void loadData()}
-            disabled={isLoading}
-          >
-            {isLoading ? "Loading..." : "Reload"}
-          </button>
+          <div className="page-header-actions">
+            <input
+              type="search"
+              className="filter-input"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter domains, secret_ref, UUID…"
+              aria-label="Filter domains and certificates"
+            />
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => void loadData()}
+              disabled={isLoading}
+            >
+              {isLoading ? "Loading..." : "Reload"}
+            </button>
+          </div>
         ) : null}
       </div>
 
@@ -173,6 +214,9 @@ export function DomainsClient() {
           <section className="panel">
             <div className="panel-header">
               <h2>Domain Ownership Verification</h2>
+              <span className="status-badge badge-neutral">
+                {filteredDomains.length} / {domains.length}
+              </span>
             </div>
             <form className="inline-form" onSubmit={handleCreateDomain}>
               <label>
@@ -190,8 +234,12 @@ export function DomainsClient() {
               </button>
             </form>
 
-            {domains.length === 0 ? (
-              <p className="empty-state">No domains claimed yet.</p>
+            {filteredDomains.length === 0 ? (
+              <p className="empty-state">
+                {domains.length === 0
+                  ? "No domains claimed yet."
+                  : "No domains match the current filter."}
+              </p>
             ) : (
               <div className="table-wrap">
                 <table className="data-table">
@@ -205,33 +253,53 @@ export function DomainsClient() {
                     </tr>
                   </thead>
                   <tbody>
-                    {domains.map((domain) => (
-                      <tr key={domain.id}>
-                        <td className="mono">{domain.hostname}</td>
-                        <td>
-                          <span
-                            className={`status-badge ${
-                              domain.state === "active" ||
-                              domain.state === "verified"
-                                ? "badge-ok"
-                                : domain.state === "expired"
-                                  ? "badge-danger"
-                                  : "badge-warn"
-                            }`}
-                          >
-                            {domain.state}
-                          </span>
-                        </td>
-                        <td className="mono">
-                          {domain.txt_name ??
-                            `_aegisgate-challenge.${domain.hostname}`}
-                        </td>
-                        <td className="mono">
-                          {formatTimestamp(domain.expires_at)}
-                        </td>
-                        <td className="mono">gen-{domain.generation}</td>
-                      </tr>
-                    ))}
+                    {filteredDomains.map((domain) => {
+                      const txtChallenge =
+                        domain.txt_name ??
+                        `_aegisgate-challenge.${domain.hostname}`;
+                      return (
+                        <tr key={domain.id}>
+                          <td className="mono">
+                            <span className="cell-with-copy">
+                              <span>{domain.hostname}</span>
+                              <CopyButton
+                                value={domain.id}
+                                label="ID"
+                                ariaLabel={`Copy domain UUID ${domain.id}`}
+                              />
+                            </span>
+                          </td>
+                          <td>
+                            <span
+                              className={`status-badge ${
+                                domain.state === "active" ||
+                                domain.state === "verified"
+                                  ? "badge-ok"
+                                  : domain.state === "expired"
+                                    ? "badge-danger"
+                                    : "badge-warn"
+                              }`}
+                            >
+                              {domain.state}
+                            </span>
+                          </td>
+                          <td className="mono">
+                            <span className="cell-with-copy">
+                              <span>{txtChallenge}</span>
+                              <CopyButton
+                                value={txtChallenge}
+                                label=""
+                                ariaLabel={`Copy DNS TXT challenge ${txtChallenge}`}
+                              />
+                            </span>
+                          </td>
+                          <td className="mono">
+                            {formatTimestamp(domain.expires_at)}
+                          </td>
+                          <td className="mono">gen-{domain.generation}</td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -241,6 +309,9 @@ export function DomainsClient() {
           <section className="panel">
             <div className="panel-header">
               <h2>TLS Certificates (Secret References Only)</h2>
+              <span className="status-badge badge-neutral">
+                {filteredCertificates.length} / {certificates.length}
+              </span>
             </div>
             <div className="notice-banner notice-warn" role="note">
               <strong>Security Warning:</strong> Never paste private keys or PEM
@@ -301,8 +372,12 @@ export function DomainsClient() {
               </div>
             </form>
 
-            {certificates.length === 0 ? (
-              <p className="empty-state">No TLS certificates registered yet.</p>
+            {filteredCertificates.length === 0 ? (
+              <p className="empty-state">
+                {certificates.length === 0
+                  ? "No TLS certificates registered yet."
+                  : "No certificates match the current filter."}
+              </p>
             ) : (
               <div className="table-wrap">
                 <table className="data-table">
@@ -316,12 +391,30 @@ export function DomainsClient() {
                     </tr>
                   </thead>
                   <tbody>
-                    {certificates.map((cert) => {
+                    {filteredCertificates.map((cert) => {
                       const expiring = isExpiringSoon(cert.expires_at, 30);
                       return (
                         <tr key={cert.id}>
-                          <td className="mono">{cert.hostname}</td>
-                          <td className="mono">{cert.secret_ref}</td>
+                          <td className="mono">
+                            <span className="cell-with-copy">
+                              <span>{cert.hostname}</span>
+                              <CopyButton
+                                value={cert.id}
+                                label="ID"
+                                ariaLabel={`Copy certificate UUID ${cert.id}`}
+                              />
+                            </span>
+                          </td>
+                          <td className="mono">
+                            <span className="cell-with-copy">
+                              <span>{cert.secret_ref}</span>
+                              <CopyButton
+                                value={cert.secret_ref}
+                                label=""
+                                ariaLabel={`Copy secret reference ${cert.secret_ref}`}
+                              />
+                            </span>
+                          </td>
                           <td>
                             <span
                               className={`status-badge ${
